@@ -26,8 +26,9 @@ function ListingCardBase({ item, onPress }: Props) {
       accessibilityLabel={item.title}
       onPress={() => onPress(item.id)}
       style={({ pressed }) => [styles.card, pressed && { opacity: 0.85 }]}>
+      {/* thumb_path null ise (0003 öncesi eski kayıtlar) tam boyuta (path) düşer. */}
       {cover ? (
-        <Image source={{ uri: listingImageUrl(cover.path) }} style={styles.thumb} resizeMode="cover" />
+        <Image source={{ uri: listingImageUrl(cover.thumb_path ?? cover.path) }} style={styles.thumb} resizeMode="cover" />
       ) : (
         <CoverPlaceholder slug={item.categories?.slug} style={styles.thumb} />
       )}

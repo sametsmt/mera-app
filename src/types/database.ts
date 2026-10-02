@@ -94,6 +94,7 @@ export type ListingImage = {
   id: string;
   listing_id: string;
   path: string;
+  thumb_path: string | null;
   position: number;
   created_at: string;
 };
@@ -101,10 +102,11 @@ export type ListingImage = {
 export type ListingImageInsert = {
   listing_id: string;
   path: string;
+  thumb_path?: string | null;
   position?: number;
 };
 
-// path ve listing_id güncellenemez, yalnızca position.
+// path, thumb_path ve listing_id güncellenemez, yalnızca position.
 export type ListingImageUpdate = { position?: number };
 
 export type Database = {

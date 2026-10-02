@@ -138,13 +138,50 @@ export type Database = {
         Row: Listing;
         Insert: ListingInsert;
         Update: ListingUpdate;
-        Relationships: [];
+        Relationships: [
+          {
+            foreignKeyName: 'listings_seller_id_fkey';
+            columns: ['seller_id'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'listings_category_id_fkey';
+            columns: ['category_id'];
+            isOneToOne: false;
+            referencedRelation: 'categories';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'listings_animal_class_id_fkey';
+            columns: ['animal_class_id'];
+            isOneToOne: false;
+            referencedRelation: 'animal_classes';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'listings_breed_id_fkey';
+            columns: ['breed_id'];
+            isOneToOne: false;
+            referencedRelation: 'breeds';
+            referencedColumns: ['id'];
+          },
+        ];
       };
       listing_images: {
         Row: ListingImage;
         Insert: ListingImageInsert;
         Update: ListingImageUpdate;
-        Relationships: [];
+        Relationships: [
+          {
+            foreignKeyName: 'listing_images_listing_id_fkey';
+            columns: ['listing_id'];
+            isOneToOne: false;
+            referencedRelation: 'listings';
+            referencedColumns: ['id'];
+          },
+        ];
       };
     };
     Views: Record<string, never>;

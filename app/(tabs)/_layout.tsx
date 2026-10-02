@@ -23,7 +23,7 @@ export default function TabsLayout() {
         headerShadowVisible: false,
         sceneStyle: { backgroundColor: colors.background },
       }}>
-      <Tabs.Screen name="index" options={tab('Ana Sayfa', 'home', 'home-outline')} />
+      <Tabs.Screen name="index" options={{ ...tab('Ana Sayfa', 'home', 'home-outline'), headerShown: false }} />
       <Tabs.Screen name="post" options={tab('İlan Ver', 'add-circle', 'add-circle-outline')} />
       <Tabs.Screen name="messages" options={tab('Mesajlar', 'chatbubbles', 'chatbubbles-outline')} />
       <Tabs.Screen name="profile" options={tab('Profil', 'person', 'person-outline')} />

@@ -43,6 +43,14 @@
           "iosUrlScheme": "com.googleusercontent.apps.847223352525-8og4hd77rn9to01mtqsog2ovgpg4gdq0"
         }
       ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "İlan fotoğraflarını seçebilmek için fotoğraflarınıza erişim gerekiyor.",
+          "cameraPermission": false,
+          "microphonePermission": false
+        }
+      ],
       "expo-dev-client"
     ],
     "experiments": {

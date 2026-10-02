@@ -18,6 +18,95 @@ export type ProfileUpdate = Partial<
   Pick<Profile, 'full_name' | 'avatar_url' | 'city' | 'district'>
 >;
 
+export type Category = {
+  id: number;
+  slug: string;
+  name: string;
+  sort_order: number;
+};
+
+export type AnimalClass = {
+  id: number;
+  category_id: number;
+  name: string;
+  sort_order: number;
+};
+
+export type Breed = {
+  id: number;
+  category_id: number;
+  name: string;
+  sort_order: number;
+};
+
+export type ListingStatus = 'active' | 'sold' | 'removed' | 'pending' | 'rejected';
+export type ListingGender = 'erkek' | 'disi' | 'karisik';
+
+export type Listing = {
+  id: string;
+  seller_id: string;
+  category_id: number;
+  animal_class_id: number;
+  breed_id: number | null;
+  title: string;
+  description: string | null;
+  price: number;
+  price_negotiable: boolean;
+  quantity: number;
+  gender: ListingGender | null;
+  age_months: number | null;
+  weight_kg: number | null;
+  city: string;
+  district: string;
+  contact_phone: string | null;
+  status: ListingStatus;
+  expires_at: string;
+  created_at: string;
+  updated_at: string;
+};
+
+// İstemcinin ekleyebildiği kolonlar (bkz. 0002_listings.sql column-level grant).
+// status default 'active'; expires_at istemciden yazılamaz.
+export type ListingInsert = {
+  seller_id: string;
+  category_id: number;
+  animal_class_id: number;
+  breed_id?: number | null;
+  title: string;
+  description?: string | null;
+  price: number;
+  price_negotiable?: boolean;
+  quantity?: number;
+  gender?: ListingGender | null;
+  age_months?: number | null;
+  weight_kg?: number | null;
+  city: string;
+  district: string;
+  contact_phone?: string | null;
+};
+
+// İstemci status'u yalnızca active/sold/removed yapabilir; seller_id değiştirilemez.
+export type ListingUpdate = Partial<Omit<ListingInsert, 'seller_id'>> & {
+  status?: 'active' | 'sold' | 'removed';
+};
+
+export type ListingImage = {
+  id: string;
+  listing_id: string;
+  path: string;
+  position: number;
+  created_at: string;
+};
+
+export type ListingImageInsert = {
+  listing_id: string;
+  path: string;
+  position?: number;
+};
+
+// path ve listing_id güncellenemez, yalnızca position.
+export type ListingImageUpdate = { position?: number };
+
 export type Database = {
   public: {
     Tables: {
@@ -25,6 +114,36 @@ export type Database = {
         Row: Profile;
         Insert: never;
         Update: ProfileUpdate;
+        Relationships: [];
+      };
+      categories: {
+        Row: Category;
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
+      animal_classes: {
+        Row: AnimalClass;
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
+      breeds: {
+        Row: Breed;
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
+      listings: {
+        Row: Listing;
+        Insert: ListingInsert;
+        Update: ListingUpdate;
+        Relationships: [];
+      };
+      listing_images: {
+        Row: ListingImage;
+        Insert: ListingImageInsert;
+        Update: ListingImageUpdate;
         Relationships: [];
       };
     };

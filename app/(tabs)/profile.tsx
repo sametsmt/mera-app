@@ -1,0 +1,191 @@
+import { useEffect, useState } from 'react';
+import {
+  ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+
+import { Avatar } from '@/components/Avatar';
+import { Button } from '@/components/Button';
+import { confirmAction } from '@/lib/confirm';
+import { signOutAll } from '@/lib/socialAuth';
+import { useProfile } from '@/hooks/useProfile';
+import { colors, fontSize, radius, spacing } from '@/theme';
+
+const accountLabels = { bireysel: 'Bireysel', kurumsal: 'Kurumsal' } as const;
+
+export default function ProfileScreen() {
+  const { profile, loading, error, reload, update } = useProfile();
+  const [fullName, setFullName] = useState('');
+  const [city, setCity] = useState('');
+  const [district, setDistrict] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState<{ text: string; ok: boolean } | null>(null);
+
+  useEffect(() => {
+    if (!profile) return;
+    setFullName(profile.full_name ?? '');
+    setCity(profile.city ?? '');
+    setDistrict(profile.district ?? '');
+  }, [profile]);
+
+  const dirty =
+    !!profile &&
+    (fullName.trim() !== (profile.full_name ?? '') ||
+      city.trim() !== (profile.city ?? '') ||
+      district.trim() !== (profile.district ?? ''));
+
+  async function save() {
+    setSaving(true);
+    setMessage(null);
+    const ok = await update({
+      full_name: fullName.trim() || null,
+      city: city.trim() || null,
+      district: district.trim() || null,
+    });
+    setSaving(false);
+    setMessage(
+      ok
+        ? { text: 'Profil güncellendi.', ok: true }
+        : { text: 'Kaydedilemedi. Lütfen tekrar deneyin.', ok: false },
+    );
+  }
+
+  async function logout() {
+    const yes = await confirmAction({
+      title: 'Çıkış Yap',
+      message: 'Hesabınızdan çıkmak istediğinize emin misiniz?',
+      confirmText: 'Çıkış Yap',
+      destructive: true,
+    });
+    if (yes) await signOutAll();
+  }
+
+  if (loading && !profile) {
+    return (
+      <View style={styles.center}>
+        <ActivityIndicator color={colors.primary} />
+      </View>
+    );
+  }
+
+  if (!profile) {
+    return (
+      <View style={styles.center}>
+        <Text style={styles.error}>{error ?? 'Profil bulunamadı.'}</Text>
+        <Button title="Tekrar Dene" variant="outline" onPress={reload} style={styles.retry} />
+        <Button title="Çıkış Yap" variant="danger" onPress={logout} style={styles.retry} />
+      </View>
+    );
+  }
+
+  return (
+    <KeyboardAvoidingView
+      style={styles.flex}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <ScrollView
+        style={styles.flex}
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        automaticallyAdjustKeyboardInsets>
+        <View style={styles.header}>
+          <Avatar uri={profile.avatar_url} name={profile.full_name} />
+          <Text style={styles.name} numberOfLines={1}>
+            {profile.full_name || 'İsimsiz kullanıcı'}
+          </Text>
+          <View style={styles.badge}>
+            <Text style={styles.badgeText}>{accountLabels[profile.account_type]}</Text>
+          </View>
+          {profile.city || profile.district ? (
+            <Text style={styles.location}>
+              {[profile.district, profile.city].filter(Boolean).join(', ')}
+            </Text>
+          ) : null}
+        </View>
+
+        <Field label="Ad Soyad" value={fullName} onChangeText={setFullName} autoComplete="name" />
+        <Field label="İl" value={city} onChangeText={setCity} autoComplete="off" />
+        <Field label="İlçe" value={district} onChangeText={setDistrict} autoComplete="off" />
+
+        {message ? (
+          <Text style={[styles.message, { color: message.ok ? colors.primary : colors.danger }]}>
+            {message.text}
+          </Text>
+        ) : null}
+
+        <Button title="Kaydet" onPress={save} loading={saving} disabled={!dirty} />
+        <Button title="Çıkış Yap" variant="danger" onPress={logout} style={styles.logout} />
+      </ScrollView>
+    </KeyboardAvoidingView>
+  );
+}
+
+type FieldProps = {
+  label: string;
+  value: string;
+  onChangeText: (v: string) => void;
+  autoComplete: 'name' | 'off';
+};
+
+function Field({ label, value, onChangeText, autoComplete }: FieldProps) {
+  return (
+    <View style={styles.field}>
+      <Text style={styles.label}>{label}</Text>
+      <TextInput
+        style={styles.input}
+        value={value}
+        onChangeText={onChangeText}
+        autoComplete={autoComplete}
+        autoCapitalize="words"
+        maxLength={80}
+        placeholderTextColor={colors.textMuted}
+        returnKeyType="done"
+      />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  flex: { flex: 1, backgroundColor: colors.background },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.lg, backgroundColor: colors.background },
+  content: {
+    padding: spacing.lg,
+    paddingBottom: spacing.xl * 2,
+    gap: spacing.md,
+    width: '100%',
+    maxWidth: 560,
+    alignSelf: 'center',
+  },
+  header: { alignItems: 'center', gap: spacing.sm, marginBottom: spacing.md },
+  name: { fontSize: fontSize.lg, fontWeight: '700', color: colors.text, maxWidth: '100%' },
+  badge: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.full,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs,
+  },
+  badgeText: { fontSize: fontSize.sm, fontWeight: '600', color: colors.primary },
+  location: { fontSize: fontSize.sm, color: colors.textMuted },
+  field: { gap: spacing.xs },
+  label: { fontSize: fontSize.sm, fontWeight: '600', color: colors.textMuted },
+  input: {
+    minHeight: 48,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.md,
+    paddingHorizontal: spacing.md,
+    fontSize: fontSize.md,
+    color: colors.text,
+    backgroundColor: colors.white,
+  },
+  message: { fontSize: fontSize.sm, textAlign: 'center' },
+  error: { fontSize: fontSize.md, color: colors.danger, textAlign: 'center' },
+  retry: { alignSelf: 'stretch', marginTop: spacing.md },
+  logout: { marginTop: spacing.md },
+});

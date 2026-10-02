@@ -41,3 +41,10 @@ example
 # generated native folders
 /ios
 /android
+
+# playwright
+.playwright-mcp/
+.shots/
+
+# local env
+.env

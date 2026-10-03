@@ -1,6 +1,6 @@
 # MERA — Proje Durumu
 
-Son güncelleme: 2026-10-03, Aşama 2D sonrası. `tsc --noEmit` ve `expo-doctor` temiz. Uygulama simülatörde ve `0004` migration'ı Supabase'de **henüz çalıştırılıp doğrulanmadı**. "Doğrulanmadı" = koddan çıkarıldı ama denenmedi.
+Son güncelleme: 2026-10-03, Aşama 3A (dal `stage-3a`). `tsc --noEmit` temiz. **2D: DB doğrulandı** (0004 Supabase'de uygulandı, RLS/fonksiyon testleri 1–7b geçti, 3 Ekim 2026); **arayüz ve Storage cihazda denenmedi**. **3A: kod yazıldı, doğrulanmadı** (cihazda ve gerçek veride çalıştırılmadı). "Doğrulanmadı" = koddan çıkarıldı ama denenmedi.
 
 MERA: Türkiye'de büyükbaş / küçükbaş / kanatlı hayvan alım-satım mobil uygulaması (sahibinden tarzı, uygulama içi ödeme yok). Expo SDK 54 + Expo Router + TypeScript (strict) + Supabase. Tüm kullanıcı metinleri Türkçe.
 
@@ -13,12 +13,13 @@ MERA: Türkiye'de büyükbaş / küçükbaş / kanatlı hayvan alım-satım mobi
 | 2B İlan formu | Tamam | `ListingForm` (2D'de ortak bileşene çıkarıldı) |
 | 2C Feed + detay | Tamam | `app/(tabs)/index.tsx`, `app/listing/[id].tsx` |
 | 2C.1 Thumbnail | Tamam | `0003_listing_thumbs.sql` |
-| 2D İlanlarım / düzenle / sil / yenile / satıldı | Kod yazıldı, doğrulanmadı | `0004_listing_management.sql` çalıştırılmalı; RLS test SQL'leri `supabase/README_MIGRATIONS.md`'de |
-| 3 Filtre, arama, favori | Yok | Feed yalnızca kategori filtreli |
+| 2D İlanlarım / düzenle / sil / yenile / satıldı | DB doğrulandı; UI ve Storage doğrulanmadı | `0004` uygulandı, SQL testleri geçti (`supabase/README_MIGRATIONS.md`). Cihazda denenecek: ekranlar, fotoğraf düzenleme, silince Storage dosyalarının kalmaması |
+| 3A Feed'de arama ve filtre | Kod yazıldı, doğrulanmadı | Başlık araması, il, fiyat aralığı; migration yok |
+| 3B Favori | Yok | |
 | 4 Mesajlaşma, SMS doğrulama, şikayet/engelle, hesap silme | Yok | Mesajlar sekmesi `ComingSoon`, "Mesaj Gönder" butonu pasif |
 | 5 Admin paneli, AI ön moderasyon | Yok | `pending`/`rejected` status DB'de hazır, kullanan kod yok |
 
-Migration'ların uzak Supabase'e uygulanıp uygulanmadığı koddan görülemez: **doğrulanmadı**. 2D, 0004 uygulanmadan çalışmaz (`renew_listing` yok; silme akışı `removed` adımına güvenir).
+Migration'lar 0001–0004 uzak Supabase'de uygulanmış kabul edilir (0004 için kullanıcı doğruladı). 3A yeni migration gerektirmez.
 
 ## 2. Kararlar (kodda görünmeyebilir)
 
@@ -125,7 +126,8 @@ Ekranlar: `listing/[id].tsx` (butonlar `OwnerActions`), `listing/edit/[id].tsx`.
 
 ## 8. Feed ve sayfalama
 
-- `fetchListings`: `status = active` ve `expires_at > now` (RLS'e ek olarak istemcide de süzülür); `created_at desc, id desc`; `range(page*12, +11)`; her ilan için `listing_images` embed'i `position` sırasıyla `limit(1)` (yalnız kapak); kategori filtresi isteğe bağlı. `hasMore = dönen == PAGE_SIZE (12)`.
+- `fetchListings(FeedFilters & {page})`: `status = active` ve `expires_at > now` (RLS'e ek olarak istemcide de süzülür); `created_at desc, id desc`; `range(page*12, +11)`; her ilan için `listing_images` embed'i `position` sırasıyla `limit(1)` (yalnız kapak). İsteğe bağlı filtreler: kategori, il (`eq city`), fiyat alt/üst (`gte`/`lte`; boş ya da 0 = sınır yok), başlık araması. `hasMore = dönen == PAGE_SIZE (12)`.
+- **Arama ve filtre (3A):** arama yalnızca başlıkta, tek `.ilike('title', …)`; ham girdi `.or()` içine konmaz. Desen `src/lib/escapeLike.ts` ile kurulur: `\`, `%`, `_` kaçırılır, `*` (PostgREST `%` gibi okuyabilir) kaldırılır, girdi kırpılır ve 100 karaktere kesilir. Ekranda yazma durunca 400 ms sonra (`useDebouncedValue`) ya da klavyede "Ara" ile hemen sorgulanır. Filtre paneli `FeedFilterSheet` (alttan açılan `Modal`, "Uygula"/"Temizle"; rozet = il (1) + fiyat aralığı (1); kategori ve arama rozete girmez). `useListingFeed` filtre alanlarını ilkel değerlerden bir nesneye toplar; içerik değişince `reset` yenilenir, `epoch` artar, sayfa 0'dan başlar, devam eden `loadMore`/`silentRefresh` yok sayılır ve `busyMore` bırakılır. `silentRefresh`, `loadMore` ve çekip yenileme aynı aktif filtreyle sorgular. Sonuç yoksa ve herhangi bir kriter (arama, il, fiyat, kategori) aktifse "Aradığın kriterlere uygun ilan bulunamadı" + "Filtreleri temizle" (hepsini sıfırlar).
 - Sorgular açık kolon listesi kullanır (`LIST_SELECT`, `DETAIL_SELECT`); listede `description` / `contact_phone` çekilmez.
 - Sayfalama **offset tabanlı**, `useListingFeed`: `page` ref'i; kategori değişimi/çekip yenileme `epoch` artırır, eski istekler yok sayılır; `loadMore` `busyMore` ile kilitli; `dedupe` çift id'yi eler; yükleme hatasında alt satırda "Tekrar dene".
 - `silentRefresh`: sekmeye dönüşte ilk sayfayı çekip listenin başına birleştirir. Taze sayfanın kapsadığı aralıkta olup yanıtta bulunmayan ilanlar (silinen/satılan/süresi dolan) listeden çıkarılır; daha eski (sonraki sayfalardan yüklenmiş) ilanlara dokunulmaz.
@@ -136,7 +138,7 @@ Ekranlar: `listing/[id].tsx` (butonlar `OwnerActions`), `listing/edit/[id].tsx`.
 
 ## 9. Bilinen eksikler
 
-- Arama, filtre (il, fiyat vb.), favori yok. Mesajlaşma, SMS telefon doğrulama, şikayet/engelle, hesap silme yok. Admin/moderasyon yok.
+- Favori yok. Arama yalnızca başlıkta; ilçe, ırk, hayvan sınıfı filtresi yok. Mesajlaşma, SMS telefon doğrulama, şikayet/engelle, hesap silme yok. Admin/moderasyon yok.
 - Kullanım Koşulları / Gizlilik Politikası giriş ekranında düz metin, bağlantı yok.
 - Test altyapısı yok (birim/e2e). 2D UI ve RLS testleri elle (SQL: `README_MIGRATIONS.md`).
 - `database.ts` tipleri elle yazılı; şema değişince kayma riski.
@@ -158,6 +160,9 @@ Açık:
 9. `useProfile` her ekranda ayrı fetch eder; profilden yapılan il/ilçe değişikliği açık ilan formundaki bir kerelik ön-doldurmaya yansımaz.
 10. App Store için hesap silme (5.1.1(v)) ve kullanıcı içeriği için şikayet/engelle zorunlu; ikisi Aşama 4'te, yani yayın öncesi engel.
 11. Env adı `..._ANON_KEY` ama değer publishable key (bilinçli, değiştirilmedi).
+12. **Arama performansı.** `ilike '%…%'` baştaki `%` yüzünden indeks kullanamaz; `status, created_at` indeksiyle daralmış kümede sıralı tarama yapar. Şimdilik ilan sayısı küçük, bu yüzden migration yazılmadı. İlan sayısı büyüyünce `pg_trgm` GIN indeksi (`title gin_trgm_ops`) gerekecek (yeni migration).
+13. `*` karakterinin PostgREST'te joker sayılması bilgiye dayanıyor, denenmedi; savunma olarak aramadan siliniyor (başlıkta `*` aranamaz).
+14. Filtre sheet'inde il seçici, iOS kısıtı yüzünden `Modal` içinde iç içe `Modal` olarak açılıyor; cihazda denenmedi.
 
 2D'de kapatılanlar (0004 uygulanıp test edilene kadar "doğrulanmadı"):
 - `removed → active` kullanıcıya kapandı; `pending`/`rejected` ilan içeriği artık düzenlenemez.

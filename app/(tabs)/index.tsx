@@ -1,25 +1,57 @@
+import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/Button';
 import { ChipGroup } from '@/components/listing/ChipGroup';
+import {
+  FeedFilterSheet,
+  NO_FILTERS,
+  activeFilterCount,
+  type AppliedFilters,
+} from '@/components/listing/FeedFilterSheet';
 import { CARD_GAP, CARD_HEIGHT, ListingCard } from '@/components/listing/ListingCard';
 import { ListingSkeleton } from '@/components/listing/ListingSkeleton';
+import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { useListingFeed } from '@/hooks/useListingFeed';
 import { useReferenceData } from '@/hooks/useReferenceData';
 import type { ListingListItem } from '@/lib/listings';
-import { colors, fontSize, spacing } from '@/theme';
+import { MAX_SEARCH_LENGTH } from '@/lib/escapeLike';
+import { colors, fontSize, radius, spacing } from '@/theme';
 
 const ALL = 0;
+const SEARCH_DEBOUNCE_MS = 400;
 
 export default function HomeScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { categories } = useReferenceData();
   const [category, setCategory] = useState<number>(ALL);
-  const feed = useListingFeed(category === ALL ? null : category);
+  const [searchText, setSearchText] = useState('');
+  const [applied, setApplied] = useState<AppliedFilters>(NO_FILTERS);
+  const [filterOpen, setFilterOpen] = useState(false);
+  // Yazma durunca (400 ms) ya da klavyedeki "Ara" tuşuyla (flush) sorgulanır.
+  const { debounced: query, flush: flushQuery } = useDebouncedValue(searchText.trim(), SEARCH_DEBOUNCE_MS);
+  const feed = useListingFeed({
+    categoryId: category === ALL ? null : category,
+    query,
+    city: applied.city,
+    minPrice: applied.minPrice,
+    maxPrice: applied.maxPrice,
+  });
+
+  const filterCount = activeFilterCount(applied);
+  // Kategori de kriter sayılır: boş sonuç ekranı "ilan yok" yerine "kriterlere uygun ilan yok" der.
+  const hasCriteria = query.length > 0 || filterCount > 0 || category !== ALL;
+
+  function clearAll() {
+    setSearchText('');
+    flushQuery('');
+    setApplied(NO_FILTERS);
+    setCategory(ALL);
+  }
 
   const { silentRefresh } = feed;
   useFocusEffect(
@@ -46,6 +78,47 @@ export default function HomeScreen() {
     <View style={styles.root}>
       <View style={[styles.header, { paddingTop: insets.top + spacing.sm }]}>
         <Text style={styles.brand}>MERA</Text>
+        <View style={styles.searchRow}>
+          <View style={styles.searchBox}>
+            <Ionicons name="search" size={18} color={colors.textMuted} />
+            <TextInput
+              style={styles.searchInput}
+              value={searchText}
+              onChangeText={setSearchText}
+              placeholder="İlan başlığında ara"
+              placeholderTextColor={colors.textMuted}
+              returnKeyType="search"
+              onSubmitEditing={() => flushQuery()}
+              maxLength={MAX_SEARCH_LENGTH}
+              autoCorrect={false}
+              accessibilityLabel="İlan ara"
+            />
+            {searchText.length > 0 ? (
+              <Pressable
+                onPress={() => {
+                  setSearchText('');
+                  flushQuery('');
+                }}
+                hitSlop={10}
+                accessibilityRole="button"
+                accessibilityLabel="Aramayı temizle">
+                <Ionicons name="close-circle" size={18} color={colors.textMuted} />
+              </Pressable>
+            ) : null}
+          </View>
+          <Pressable
+            onPress={() => setFilterOpen(true)}
+            style={styles.filterButton}
+            accessibilityRole="button"
+            accessibilityLabel={filterCount > 0 ? `Filtreler, ${filterCount} aktif` : 'Filtreler'}>
+            <Ionicons name="options-outline" size={22} color={colors.text} />
+            {filterCount > 0 ? (
+              <View style={styles.badge}>
+                <Text style={styles.badgeText}>{filterCount}</Text>
+              </View>
+            ) : null}
+          </Pressable>
+        </View>
         <View style={styles.chips}>
           <ChipGroup
             options={[
@@ -72,11 +145,18 @@ export default function HomeScreen() {
           <Button title="Tekrar dene" variant="outline" onPress={feed.retry} style={styles.action} />
         </View>
       ) : showEmpty ? (
-        <View style={styles.center}>
-          <Text style={styles.emptyTitle}>Henüz ilan yok</Text>
-          <Text style={styles.muted}>İlk ilanı siz verin.</Text>
-          <Button title="İlan Ver" onPress={() => router.navigate('/post')} style={styles.action} />
-        </View>
+        hasCriteria ? (
+          <View style={styles.center}>
+            <Text style={styles.emptyTitle}>Aradığın kriterlere uygun ilan bulunamadı</Text>
+            <Button title="Filtreleri temizle" variant="outline" onPress={clearAll} style={styles.action} />
+          </View>
+        ) : (
+          <View style={styles.center}>
+            <Text style={styles.emptyTitle}>Henüz ilan yok</Text>
+            <Text style={styles.muted}>İlk ilanı siz verin.</Text>
+            <Button title="İlan Ver" onPress={() => router.navigate('/post')} style={styles.action} />
+          </View>
+        )
       ) : (
         <FlatList
           data={feed.items}
@@ -89,6 +169,8 @@ export default function HomeScreen() {
             index,
           })}
           ItemSeparatorComponent={() => <View style={{ height: CARD_GAP }} />}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
           onEndReached={feed.loadMore}
           onEndReachedThreshold={0.5}
           refreshing={feed.refreshing}
@@ -106,6 +188,20 @@ export default function HomeScreen() {
           }
         />
       )}
+
+      <FeedFilterSheet
+        visible={filterOpen}
+        applied={applied}
+        onApply={(f) => {
+          setApplied(f);
+          setFilterOpen(false);
+        }}
+        onClear={() => {
+          setApplied(NO_FILTERS);
+          setFilterOpen(false);
+        }}
+        onClose={() => setFilterOpen(false)}
+      />
     </View>
   );
 }
@@ -121,6 +217,43 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background,
   },
   brand: { fontSize: fontSize.xl, fontWeight: '800', letterSpacing: 4, color: colors.primary },
+  searchRow: { flexDirection: 'row', gap: spacing.sm, alignItems: 'center' },
+  searchBox: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    minHeight: 44,
+    paddingHorizontal: spacing.sm + 4,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.md,
+    backgroundColor: colors.surface,
+  },
+  searchInput: { flex: 1, fontSize: fontSize.md, color: colors.text, paddingVertical: spacing.sm },
+  filterButton: {
+    width: 44,
+    height: 44,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.white,
+  },
+  badge: {
+    position: 'absolute',
+    top: -6,
+    right: -6,
+    minWidth: 18,
+    height: 18,
+    paddingHorizontal: 4,
+    borderRadius: 9,
+    backgroundColor: colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  badgeText: { fontSize: 11, fontWeight: '700', color: colors.white },
   chips: {},
   list: { padding: spacing.md, paddingBottom: spacing.xl },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.lg, gap: spacing.sm },

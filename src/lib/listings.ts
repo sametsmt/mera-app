@@ -8,6 +8,7 @@ import {
   type NewPhoto,
   type PhotoItem,
 } from '@/lib/listingForm';
+import { titleSearchPattern } from '@/lib/escapeLike';
 import { isLive } from '@/lib/listingStatus';
 import { supabase } from '@/lib/supabase';
 import type { Listing, ListingImage, Profile } from '@/types/database';
@@ -325,11 +326,19 @@ const LIST_SELECT =
 const DETAIL_SELECT =
   'id, seller_id, category_id, animal_class_id, breed_id, title, description, price, price_negotiable, quantity, gender, age_months, weight_kg, city, district, contact_phone, status, expires_at, created_at, listing_images(id, path, thumb_path, position), categories(name, slug), animal_classes(name), breeds(name), profiles(full_name, avatar_url, account_type, created_at)';
 
-// RLS'e güvenmeden: yalnızca aktif ve süresi dolmamış ilanlar.
-export async function fetchListings(opts: {
+// Feed arama ve filtreleri. Boş/null alan = o alanda filtre yok.
+export type FeedFilters = {
   categoryId?: number | null;
-  page: number;
-}): Promise<{ items: ListingListItem[]; hasMore: boolean }> {
+  query?: string; // yalnızca başlıkta aranır
+  city?: string | null;
+  minPrice?: number | null; // 0 ya da null = alt sınır yok
+  maxPrice?: number | null; // 0 ya da null = üst sınır yok
+};
+
+// RLS'e güvenmeden: yalnızca aktif ve süresi dolmamış ilanlar.
+export async function fetchListings(
+  opts: FeedFilters & { page: number },
+): Promise<{ items: ListingListItem[]; hasMore: boolean }> {
   const from = opts.page * PAGE_SIZE;
   let query = supabase
     .from('listings')
@@ -342,6 +351,12 @@ export async function fetchListings(opts: {
     .limit(1, { referencedTable: 'listing_images' })
     .range(from, from + PAGE_SIZE - 1);
   if (opts.categoryId != null) query = query.eq('category_id', opts.categoryId);
+  if (opts.city) query = query.eq('city', opts.city);
+  if (opts.minPrice && opts.minPrice > 0) query = query.gte('price', opts.minPrice);
+  if (opts.maxPrice && opts.maxPrice > 0) query = query.lte('price', opts.maxPrice);
+  // Tek ilike; ham girdi .or() içine konmaz, joker karakterler kaçırılır.
+  const pattern = titleSearchPattern(opts.query ?? '');
+  if (pattern) query = query.ilike('title', pattern);
 
   const { data, error } = await query;
   if (error) throw new ListingError('İlanlar yüklenemedi.');

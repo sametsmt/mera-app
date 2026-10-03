@@ -8,12 +8,14 @@ type Props = {
   photos: PhotoItem[];
   onAdd: () => void;
   onRemove: (index: number) => void;
+  // Verilirse her fotoğrafta sola/sağa taşıma butonları çıkar (ilk fotoğraf kapaktır).
+  onMove?: (index: number, direction: -1 | 1) => void;
   disabled?: boolean;
 };
 
 const SIZE = 96;
 
-export function PhotoStrip({ photos, onAdd, onRemove, disabled }: Props) {
+export function PhotoStrip({ photos, onAdd, onRemove, onMove, disabled }: Props) {
   return (
     <ScrollView
       horizontal
@@ -48,6 +50,28 @@ export function PhotoStrip({ photos, onAdd, onRemove, disabled }: Props) {
             style={styles.remove}>
             <Ionicons name="close" size={16} color={colors.white} />
           </Pressable>
+          {onMove ? (
+            <View style={styles.moves}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Fotoğraf ${i + 1} sola taşı`}
+                onPress={() => onMove(i, -1)}
+                disabled={disabled || i === 0}
+                hitSlop={6}
+                style={[styles.move, (disabled || i === 0) && styles.moveOff]}>
+                <Ionicons name="chevron-back" size={16} color={colors.white} />
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Fotoğraf ${i + 1} sağa taşı`}
+                onPress={() => onMove(i, 1)}
+                disabled={disabled || i === photos.length - 1}
+                hitSlop={6}
+                style={[styles.move, (disabled || i === photos.length - 1) && styles.moveOff]}>
+                <Ionicons name="chevron-forward" size={16} color={colors.white} />
+              </Pressable>
+            </View>
+          ) : null}
         </View>
       ))}
     </ScrollView>
@@ -81,6 +105,16 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
   },
   coverText: { fontSize: 12, fontWeight: '700', color: colors.white },
+  moves: { position: 'absolute', right: 4, bottom: 4, flexDirection: 'row', gap: 4 },
+  move: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: 'rgba(0,0,0,0.65)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  moveOff: { opacity: 0.3 },
   remove: {
     position: 'absolute',
     top: 4,

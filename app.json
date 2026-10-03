@@ -10,7 +10,10 @@
     "ios": {
       "bundleIdentifier": "com.asimsametsimit.mera",
       "usesAppleSignIn": true,
-      "supportsTablet": false
+      "supportsTablet": false,
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
       "package": "com.asimsametsimit.mera",

@@ -1,3 +1,4 @@
+import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
@@ -20,6 +21,7 @@ import { colors, fontSize, radius, spacing } from '@/theme';
 const accountLabels = { bireysel: 'Bireysel', kurumsal: 'Kurumsal' } as const;
 
 export default function ProfileScreen() {
+  const router = useRouter();
   const { profile, loading, error, reload, update } = useProfile();
   const [fullName, setFullName] = useState('');
   const [city, setCity] = useState('');
@@ -108,6 +110,13 @@ export default function ProfileScreen() {
             </Text>
           ) : null}
         </View>
+
+        <Button
+          title="İlanlarım"
+          icon="list-outline"
+          variant="outline"
+          onPress={() => router.push('/my-listings')}
+        />
 
         <Field label="Ad Soyad" value={fullName} onChangeText={setFullName} autoComplete="name" />
         <Field label="İl" value={city} onChangeText={setCity} autoComplete="off" />

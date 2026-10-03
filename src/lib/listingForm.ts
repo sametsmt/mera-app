@@ -4,7 +4,17 @@ export const MAX_PHOTOS = 8;
 export const MAX_DESCRIPTION = 2000;
 export const MAX_PRICE = 999_999_999;
 
-export type PhotoItem = { uri: string; width: number; height: number };
+// Galeriden seçilen, henüz yüklenmemiş fotoğraf.
+export type NewPhoto = { kind: 'new'; uri: string; width: number; height: number };
+// İlana kayıtlı fotoğraf (düzenleme). uri ekranda göstermek içindir (thumb ya da tam boyut).
+export type ExistingPhoto = {
+  kind: 'existing';
+  id: string;
+  path: string;
+  thumbPath: string | null;
+  uri: string;
+};
+export type PhotoItem = NewPhoto | ExistingPhoto;
 
 export type FormValues = {
   photos: PhotoItem[];
@@ -27,6 +37,7 @@ export type FormValues = {
 
 // Ekrandaki sıra: ilk hataya kaydırma bu sıraya göre yapılır.
 export const FIELD_ORDER = [
+  'photos',
   'category',
   'animalClass',
   'title',
@@ -94,6 +105,8 @@ function parseDecimal(value: string): number | null {
 export function validate(v: FormValues): FormErrors {
   const e: FormErrors = {};
 
+  if (v.photos.length === 0) e.photos = 'En az 1 fotoğraf ekleyin.';
+
   if (v.categoryId == null) e.category = 'Kategori seçin.';
   if (v.animalClassId == null) e.animalClass = 'Hayvan sınıfını seçin.';
 
@@ -136,10 +149,10 @@ export function validate(v: FormValues): FormErrors {
 }
 
 // validate() geçtikten sonra çağrılır.
-export function buildPayload(sellerId: string, v: FormValues): ListingInsert {
+// Insert ve update'te ortak içerik alanları (seller_id hariç).
+export function buildUpdatePayload(v: FormValues): Omit<ListingInsert, 'seller_id'> {
   const weight = v.weightKg ? parseDecimal(v.weightKg) : null;
   return {
-    seller_id: sellerId,
     category_id: v.categoryId as number,
     animal_class_id: v.animalClassId as number,
     breed_id: v.breedId,
@@ -155,4 +168,8 @@ export function buildPayload(sellerId: string, v: FormValues): ListingInsert {
     district: v.district.trim(),
     contact_phone: v.showPhone ? normalizePhone(v.phone) : null,
   };
+}
+
+export function buildPayload(sellerId: string, v: FormValues): ListingInsert {
+  return { seller_id: sellerId, ...buildUpdatePayload(v) };
 }

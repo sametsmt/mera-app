@@ -2,7 +2,9 @@ import { memo } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { CoverPlaceholder } from '@/components/listing/CoverPlaceholder';
+import { StatusBadge } from '@/components/listing/StatusBadge';
 import { formatPrice, relativeTime } from '@/lib/format';
+import { displayStatus, remainingText } from '@/lib/listingStatus';
 import { listingImageUrl, type ListingListItem } from '@/lib/listings';
 import { colors, radius, spacing } from '@/theme';
 
@@ -12,9 +14,10 @@ export const CARD_GAP = 10;
 const PADDING = 12;
 const THUMB = CARD_HEIGHT - PADDING * 2;
 
-type Props = { item: ListingListItem; onPress: (id: string) => void };
+// ownerView: İlanlarım listesi; alt satırda ilan zamanı yerine durum rozeti ve kalan süre gösterilir.
+type Props = { item: ListingListItem; onPress: (id: string) => void; ownerView?: boolean };
 
-function ListingCardBase({ item, onPress }: Props) {
+function ListingCardBase({ item, onPress, ownerView }: Props) {
   const cover = item.listing_images.length
     ? [...item.listing_images].sort((a, b) => a.position - b.position)[0]
     : null;
@@ -33,7 +36,7 @@ function ListingCardBase({ item, onPress }: Props) {
         <CoverPlaceholder slug={item.categories?.slug} style={styles.thumb} />
       )}
       <View style={styles.body}>
-        <Text style={styles.title} numberOfLines={2}>
+        <Text style={styles.title} numberOfLines={ownerView ? 1 : 2}>
           {item.title}
         </Text>
         <Text style={styles.price} numberOfLines={1}>
@@ -43,14 +46,23 @@ function ListingCardBase({ item, onPress }: Props) {
         <Text style={styles.meta} numberOfLines={1}>
           {item.city} / {item.district}
         </Text>
-        <View style={styles.row}>
-          <Text style={[styles.meta, styles.sub]} numberOfLines={1}>
-            {sub}
-          </Text>
-          <Text style={[styles.meta, styles.time]} numberOfLines={1}>
-            {relativeTime(item.created_at)}
-          </Text>
-        </View>
+        {ownerView ? (
+          <View style={[styles.row, styles.statusRow]}>
+            <StatusBadge status={displayStatus(item)} />
+            <Text style={[styles.meta, styles.sub]} numberOfLines={1}>
+              {remainingText(item) ?? ''}
+            </Text>
+          </View>
+        ) : (
+          <View style={styles.row}>
+            <Text style={[styles.meta, styles.sub]} numberOfLines={1}>
+              {sub}
+            </Text>
+            <Text style={[styles.meta, styles.time]} numberOfLines={1}>
+              {relativeTime(item.created_at)}
+            </Text>
+          </View>
+        )}
       </View>
     </Pressable>
   );
@@ -76,6 +88,7 @@ const styles = StyleSheet.create({
   tag: { fontSize: 11, lineHeight: 14, fontWeight: '600', color: colors.accent },
   meta: { fontSize: 12, lineHeight: 15, color: colors.textMuted },
   row: { flexDirection: 'row', gap: spacing.sm },
+  statusRow: { alignItems: 'center', marginTop: 2 },
   sub: { flex: 1, minWidth: 0 },
   time: { flexShrink: 0 },
 });

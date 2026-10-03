@@ -1,6 +1,8 @@
 # MERA — Proje Durumu
 
-Son güncelleme: 2026-10-03, Aşama 3A (dal `stage-3a`). `tsc --noEmit` temiz. **2D: DB doğrulandı** (0004 Supabase'de uygulandı, RLS/fonksiyon testleri 1–7b geçti, 3 Ekim 2026); **arayüz ve Storage cihazda denenmedi**. **3A: kod yazıldı, doğrulanmadı** (cihazda ve gerçek veride çalıştırılmadı). "Doğrulanmadı" = koddan çıkarıldı ama denenmedi.
+Son güncelleme: 2026-10-03 (dal `stage-3a`). `tsc --noEmit` temiz (kod değişikliklerinde çalıştırıldı).
+
+Doğrulama dili: **"Samet elle denedi (sözlü bildirim)"** = Samet iOS simülatöründe (iPhone 18 Pro, iOS 27.0) elle denedi ve çalıştığını söyledi; ekran görüntüsü, test kaydı ya da kod kanıtı yok, otomatik test yok. **"SQL testi geçti"** = `README_MIGRATIONS.md`'deki testler Supabase'de çalıştırıldı ve geçti (Samet bildirdi). **"Doğrulanmadı"** = koddan çıkarıldı ama denenmedi.
 
 MERA: Türkiye'de büyükbaş / küçükbaş / kanatlı hayvan alım-satım mobil uygulaması (sahibinden tarzı, uygulama içi ödeme yok). Expo SDK 54 + Expo Router + TypeScript (strict) + Supabase. Tüm kullanıcı metinleri Türkçe.
 
@@ -13,22 +15,38 @@ MERA: Türkiye'de büyükbaş / küçükbaş / kanatlı hayvan alım-satım mobi
 | 2B İlan formu | Tamam | `ListingForm` (2D'de ortak bileşene çıkarıldı) |
 | 2C Feed + detay | Tamam | `app/(tabs)/index.tsx`, `app/listing/[id].tsx` |
 | 2C.1 Thumbnail | Tamam | `0003_listing_thumbs.sql` |
-| 2D İlanlarım / düzenle / sil / yenile / satıldı | DB doğrulandı; UI ve Storage doğrulanmadı | `0004` uygulandı, SQL testleri geçti (`supabase/README_MIGRATIONS.md`). Cihazda denenecek: ekranlar, fotoğraf düzenleme, silince Storage dosyalarının kalmaması |
-| 3A Feed'de arama ve filtre | Kod yazıldı, doğrulanmadı | Başlık araması, il, fiyat aralığı; migration yok |
+| 2D İlanlarım / düzenle / sil / yenile / satıldı | Tamam (kısmen sözlü doğrulama) | `0004` Supabase'de uygulandı; SQL testleri 1–7b geçti, `listings_guard` tetikleyicisi açık, test verisi kalmadı. Ekranlar: Samet elle denedi, çalıştı (sözlü bildirim). Storage dosya silme: bir ilan silindikten sonra tam kopya ve `thumbs/` dosyalarının kalmadığı elle doğrulandı (sözlü bildirim, kayıt yok). **Doğrulanmadı:** B kullanıcısının oturumuyla A'nın Storage dosyasını silme denemesi (ikinci hesap gerekiyor) |
+| 3A Feed'de arama ve filtre | Tamam (sözlü doğrulama) | Başlık araması, il, fiyat aralığı; migration yok. Samet simülatörde elle denedi, çalıştı (sözlü bildirim). Kod düzeyinde ayrıca denenmeyenler: PostgREST'te `*` davranışı (Riskler 13), büyük veride arama performansı (Riskler 12) |
 | 3B Favori | Yok | |
 | 4 Mesajlaşma, SMS doğrulama, şikayet/engelle, hesap silme | Yok | Mesajlar sekmesi `ComingSoon`, "Mesaj Gönder" butonu pasif |
 | 5 Admin paneli, AI ön moderasyon | Yok | `pending`/`rejected` status DB'de hazır, kullanan kod yok |
 
-Migration'lar 0001–0004 uzak Supabase'de uygulanmış kabul edilir (0004 için kullanıcı doğruladı). 3A yeni migration gerektirmez.
+Migration'lar 0001–0004 uzak Supabase'de uygulanmıştır (0004: Samet uygulandığını ve testlerin geçtiğini bildirdi). 3A yeni migration gerektirmez.
+
+**Hiç doğrulanmamış alanlar:** (a) B kullanıcısının oturumuyla A'nın Storage dosyasını silme denemesi, (b) Apple ile giriş, (c) Android'de herhangi bir şey.
 
 ## 2. Kararlar (kodda görünmeyebilir)
 
-- SDK 54'te kalınır; Xcode 16.2 SDK 55+'ı derleyemiyor.
+- SDK 54'te kalınır. Başlangıçtaki neden: Xcode 16.2 SDK 55+'ı derleyemiyordu. Güncel neden: iOS 27 SDK'sıyla (Xcode 27) yerel derleme için SDK 58 gerekir (SDK 58 UIKit scene yaşam döngüsüne geçer). Expo'ya göre SDK 58 beta'sı 15 Eylül 2026'da başladı ve 3–4 hafta sürecek (React Native 0.88 RC); 3 Ekim 2026 itibarıyla kararlı sürümün çıktığı **doğrulanmadı**. SDK 58'e geçiş ayrı karar ister (bkz. [Expo SDK 58 beta](https://expo.dev/changelog/sdk-58-beta)).
 - Migration'ları Claude yazar, Samet Supabase SQL Editor'de elle çalıştırır. `db push` yok.
 - Supabase'de "Automatically expose new tables" kapalı: her yeni tablo/kolon/fonksiyon için grant açıkça yazılır. Automatic RLS açık.
 - Publishable key kullanılır, secret key asla. (Env değişkeni adı hâlâ `EXPO_PUBLIC_SUPABASE_ANON_KEY`.)
 - Native paket/plugin değişikliği Xcode'dan yeniden build ister; JS değişikliği Fast Refresh ile yeter.
 - Expo Go kullanılamaz (native modül var); dev client kullanılır.
+
+## 2.1 Derleme ve geliştirme ortamı
+
+**Güncel yol (iOS simülatör, EAS bulut):**
+- Build: `eas build --profile development-simulator --platform ios`. `eas.json`'daki profil `development`'ı genişletir (`ios.simulator: true`) ve görüntüyü `macos-sequoia-15.6-xcode-26.0` olarak sabitler (Xcode 26.0, Expo'nun SDK 54 eşlemesi; [Expo build altyapısı](https://docs.expo.dev/build-reference/infrastructure/)). `latest` ileride Xcode 27'ye kayabileceği için sabitlendi.
+- Kurulum: `eas build:run --platform ios --latest` build'i simülatöre kurar.
+- Geliştirme sunucusu: `npx expo start --dev-client`; dev client'ta `http://localhost:8081` girilir.
+- Env değişkenleri EAS "development" ortamında tutulur: `eas env:push development --path .env` (Samet bildirdi; komut bu belgede ayrıca denenmedi). Yeni env değişkeni ya da native paket/plugin değişikliği yeni EAS build ister; JS değişikliği Fast Refresh ile yeter.
+- `app.json`'daki `ITSAppUsesNonExemptEncryption: false` satırını EAS ekledi (standart şifreleme yanıtı), commit `1b706c6`.
+
+**Çalışmayan yol: yerel Xcode 27 derlemesi.**
+- SDK 54 AppDelegate'i UIScene yaşam döngüsünü desteklemiyor. Xcode 27 SDK'sıyla derlenen uygulama açılışta `UIScene life cycle is required for apps built with this SDK` ile çöker. iOS 26 SDK'sı (Xcode 26.x) gerekir, bu yüzden build EAS'ta Xcode 26.0 görüntüsüyle alınır.
+- Xcode 27'de Simulator.app yok (Device Hub var). Bu yüzden `npx expo run:ios` ve Metro'daki `i` tuşu simülatörü bulamaz ("Can't determine id of Simulator app").
+- *Yalnızca bilgi (artık kullanılmıyor):* yerel Xcode 27 derlemesindeki Pod deployment target hataları (Pod'lar 9.0–13.4 hedefli, Xcode 27 aralığı 15.0–27.0.x) için `ios/Podfile`'ın `post_install` bloğuna 15.0 altındaki hedefleri 15.0'a çıkaran bir yama eklenmişti; derleme geçiyordu. `ios/` klasörü `.gitignore`'da ve `expo prebuild --clean` ile kaybolur.
 
 ## 3. Genel yapı
 
@@ -140,7 +158,8 @@ Ekranlar: `listing/[id].tsx` (butonlar `OwnerActions`), `listing/edit/[id].tsx`.
 
 - Favori yok. Arama yalnızca başlıkta; ilçe, ırk, hayvan sınıfı filtresi yok. Mesajlaşma, SMS telefon doğrulama, şikayet/engelle, hesap silme yok. Admin/moderasyon yok.
 - Kullanım Koşulları / Gizlilik Politikası giriş ekranında düz metin, bağlantı yok.
-- Test altyapısı yok (birim/e2e). 2D UI ve RLS testleri elle (SQL: `README_MIGRATIONS.md`).
+- Test altyapısı yok (birim/e2e). 2D UI ve 3A elle denendi (Samet, sözlü bildirim); RLS testleri elle (SQL: `README_MIGRATIONS.md`).
+- **Doğrulanmamış kalemler:** (a) B kullanıcısının oturumuyla A'nın Storage dosyasını silme denemesi (ikinci hesap gerekiyor; SQL ile test edilemez, `README_MIGRATIONS.md` Storage notu), (b) Apple ile giriş, (c) Android'de herhangi bir şey.
 - `database.ts` tipleri elle yazılı; şema değişince kayma riski.
 - Oluşturma/düzenleme sırasında uygulama kapanırsa yüklenmiş ama satıra bağlanmamış storage dosyaları kalabilir; temizleyen iş yok.
 - İlanlarım sayfalamasız (200 üstü ilan görünmez).
@@ -162,9 +181,13 @@ Açık:
 11. Env adı `..._ANON_KEY` ama değer publishable key (bilinçli, değiştirilmedi).
 12. **Arama performansı.** `ilike '%…%'` baştaki `%` yüzünden indeks kullanamaz; `status, created_at` indeksiyle daralmış kümede sıralı tarama yapar. Şimdilik ilan sayısı küçük, bu yüzden migration yazılmadı. İlan sayısı büyüyünce `pg_trgm` GIN indeksi (`title gin_trgm_ops`) gerekecek (yeni migration).
 13. `*` karakterinin PostgREST'te joker sayılması bilgiye dayanıyor, denenmedi; savunma olarak aramadan siliniyor (başlıkta `*` aranamaz).
-14. Filtre sheet'inde il seçici, iOS kısıtı yüzünden `Modal` içinde iç içe `Modal` olarak açılıyor; cihazda denenmedi.
+14. Filtre sheet'inde il seçici, iOS kısıtı yüzünden `Modal` içinde iç içe `Modal` olarak açılıyor; Samet iOS 27.0 simülatöründe 3A'yı denedi ve çalıştığını söyledi (sözlü bildirim). Gerçek cihazda ve Android'de denenmedi.
+15. **Doğrulanmamış (Storage yetkisi):** B kullanıcısının oturumuyla A'nın klasöründeki Storage dosyasını silme denemesi yapılmadı. Policy 0002'de kendi klasörüyle sınırlı (`listing_images_objects_delete_own`), ama davranış gerçek ikinci hesapla sınanmadı.
+16. **Doğrulanmamış (Apple ile giriş):** Apple ile giriş (`signInWithApple`) denenmedi. Apple Developer ve Supabase provider ayarları (SETUP.md) doğrulanmadı.
+17. **Doğrulanmamış (Android):** Android'de hiçbir şey (giriş, ilan akışı, Google Play Hizmetleri, fotoğraf izinleri) denenmedi.
+18. **Derleme ortamı:** yerel Xcode 27 derlemesi çalışmıyor; iOS build'i EAS'ta Xcode 26.0 görüntüsüyle alınmak zorunda (bkz. 2.1). SDK 58'e geçiş kararı bekliyor.
 
-2D'de kapatılanlar (0004 uygulanıp test edilene kadar "doğrulanmadı"):
+2D'de kapatılanlar (0004 uygulandı, SQL testleri geçti; ekran ve Storage silme sözlü bildirimle doğrulandı):
 - `removed → active` kullanıcıya kapandı; `pending`/`rejected` ilan içeriği artık düzenlenemez.
 - Silinen ilanın storage dosyaları artık siliniyor (tam + thumb).
 - Feed `select('*')` ve listede `contact_phone` kaldırıldı; ilan fotoğrafı zorunlu; `silentRefresh` silinen/satılanı çıkarır.

@@ -187,7 +187,13 @@ export type Database = {
       };
     };
     Views: Record<string, never>;
-    Functions: Record<string, never>;
+    Functions: {
+      // 0004: yalnızca sahibi, active ve süresi dolmuş/kalan <= 7 gün ilan için; yeni expires_at döner.
+      renew_listing: {
+        Args: { p_listing_id: string };
+        Returns: string;
+      };
+    };
     Enums: Record<string, never>;
     CompositeTypes: Record<string, never>;
   };

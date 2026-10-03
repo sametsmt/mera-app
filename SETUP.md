@@ -1,4 +1,4 @@
-# MERA — Kurulum (Aşama 1)
+# MERA — Kurulum
 
 Elle yapman gerekenler. Sırayla ilerle.
 
@@ -6,13 +6,13 @@ Elle yapman gerekenler. Sırayla ilerle.
 1. https://supabase.com → **New project**. Bölge: Frankfurt (eu-central-1) uygundur.
 2. **Project Settings → API**:
    - **Project URL** → `EXPO_PUBLIC_SUPABASE_URL`
-   - **anon public** key → `EXPO_PUBLIC_SUPABASE_ANON_KEY`
+   - **Publishable key** (`sb_publishable_…`; eski projelerde anon public key) → `EXPO_PUBLIC_SUPABASE_ANON_KEY` (değişken adı tarihsel; secret key asla kullanılmaz)
 3. `.env.example` dosyasını `.env` olarak kopyala ve değerleri doldur. `.env` dosyasını commit etme.
 
 ## 2. Migration (SQL Editor)
 1. Supabase → **SQL Editor → New query**.
-2. `supabase/migrations/0001_profiles.sql` içeriğinin tamamını yapıştır ve **Run** de.
-3. **Table Editor**'da `profiles` tablosunun ve RLS etiketinin açık olduğunu doğrula.
+2. `supabase/migrations/` altındaki dosyaları sırayla (`0001` → `0004`) yapıştırıp her biri için **Run** de. Her dosyanın ne yaptığı için `supabase/README_MIGRATIONS.md`'ye bak.
+3. **Table Editor**'da tabloların ve RLS etiketinin açık olduğunu doğrula (`profiles`, `categories`, `animal_classes`, `breeds`, `listings`, `listing_images`); **Storage**'da `listing-images` bucket'ının oluştuğunu doğrula.
 
 > Not: Bu proje CLI ile `db push` kullanmıyor; migration'lar SQL Editor'den elle çalıştırılır.
 
@@ -23,7 +23,7 @@ Elle yapman gerekenler. Sırayla ilerle.
    - **Web application** → Client ID'yi `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID`'ye yaz. Client secret'ı Supabase'e gireceksin (Adım 4).
    - **iOS** → Bundle ID: `com.asimsametsimit.mera`.
      - Client ID'yi `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID`'ye yaz.
-     - **iosUrlScheme**: iOS client'ın detay sayfasında "iOS URL scheme" olarak görünür (`com.googleusercontent.apps.XXXX`). Bunu `app.json` içindeki `@react-native-google-signin/google-signin` plugin'inde `iosUrlScheme` değeriyle değiştir (şu an `REPLACE_WITH_IOS_CLIENT_ID` placeholder).
+     - **iosUrlScheme**: iOS client'ın detay sayfasında "iOS URL scheme" olarak görünür (`com.googleusercontent.apps.XXXX`). `app.json` içindeki `@react-native-google-signin/google-signin` plugin'inde `iosUrlScheme` olarak tanımlıdır; farklı bir client kullanırsan değiştir ve yeniden build al.
    - **Android** → Package name: `com.asimsametsimit.mera`, SHA-1 parmak izi (aşağıda).
 4. Android için `.env`'ye ayrı bir değişken gerekmez; Android girişi Web client ID ile çalışır, Android client yalnızca paket adı + SHA-1 eşleşmesi için gerekir.
 
@@ -80,5 +80,7 @@ npx expo start --dev-client
 1. Uygulamayı aç → giriş ekranı gelir.
 2. Google ile (ve iOS'ta Apple ile) giriş yap → sekmeler açılır.
 3. Uygulamayı tamamen kapat ve yeniden aç → oturum korunur.
-4. Profil sekmesi → ad, il, ilçe değiştir → Kaydet → başka sekmeye geç/geri dön ya da uygulamayı yeniden aç → değerler kalıcı.
-5. Çıkış Yap → onay → giriş ekranına dönülür.
+4. Profil sekmesi → ad, il, ilçe değiştir → Kaydet → değerler kalıcı.
+5. İlan Ver → en az 1 fotoğraf + zorunlu alanlar → yayınla → Ana Sayfa'da görünür.
+6. Profil → İlanlarım → ilan → Düzenle / Yenile / Satıldı olarak işaretle / Sil. Silince Supabase Storage'da ilanın dosyalarının kalmadığını kontrol et.
+7. Çıkış Yap → onay → giriş ekranına dönülür.

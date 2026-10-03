@@ -1,15 +1,25 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
+import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useCallback, useRef, useState } from 'react';
+import { ActivityIndicator, Alert, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '@/components/Button';
 import { ContactActions } from '@/components/listing/ContactActions';
 import { InfoRows } from '@/components/listing/InfoRows';
+import { OwnerActions } from '@/components/listing/OwnerActions';
 import { PhotoGallery } from '@/components/listing/PhotoGallery';
 import { SellerCard } from '@/components/listing/SellerCard';
 import { GENDER_LABELS, ageText, formatDate, formatPrice } from '@/lib/format';
-import { fetchListing, listingImageUrl, type ListingDetail } from '@/lib/listings';
+import { confirmAction } from '@/lib/confirm';
+import {
+  ListingError,
+  deleteListing,
+  fetchListing,
+  listingImageUrl,
+  renewListing,
+  setListingStatus,
+  type ListingDetail,
+} from '@/lib/listings';
 import { useAuth } from '@/providers/AuthProvider';
 import { colors, fontSize, spacing } from '@/theme';
 
@@ -25,19 +35,51 @@ export default function ListingDetailScreen() {
   const { session } = useAuth();
   const [state, setState] = useState<State>({ kind: 'loading' });
 
-  const load = useCallback(async () => {
-    setState({ kind: 'loading' });
-    try {
-      const listing = await fetchListing(String(id));
-      setState(listing ? { kind: 'ready', listing } : { kind: 'missing' });
-    } catch {
-      setState({ kind: 'error' });
-    }
-  }, [id]);
+  const [busy, setBusy] = useState(false);
+  const loaded = useRef(false);
+  const userId = session?.user.id;
 
-  useEffect(() => {
-    load();
-  }, [load]);
+  // İlk yüklemede spinner; sonraki odaklanmalarda (düzenlemeden dönüş vb.) sessizce tazelenir.
+  const load = useCallback(async () => {
+    if (!loaded.current) setState({ kind: 'loading' });
+    try {
+      const listing = await fetchListing(String(id), userId);
+      setState(listing ? { kind: 'ready', listing } : { kind: 'missing' });
+      loaded.current = true;
+    } catch {
+      if (!loaded.current) setState({ kind: 'error' });
+    }
+  }, [id, userId]);
+
+  useFocusEffect(
+    useCallback(() => {
+      load();
+    }, [load]),
+  );
+
+  async function run(action: () => Promise<void>, onDone?: () => void) {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await action();
+      onDone?.();
+    } catch (e) {
+      Alert.alert('İşlem yapılamadı', e instanceof ListingError ? e.message : 'Lütfen tekrar deneyin.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function confirmDelete(listingId: string) {
+    const yes = await confirmAction({
+      title: 'İlanı Sil',
+      message: 'İlan ve fotoğrafları kalıcı olarak silinecek. Bu işlem geri alınamaz.',
+      confirmText: 'Sil',
+      destructive: true,
+    });
+    if (!yes) return;
+    await run(() => deleteListing(listingId), goBack);
+  }
 
   function goBack() {
     if (router.canGoBack()) router.back();
@@ -136,7 +178,19 @@ export default function ListingDetailScreen() {
             <SellerCard seller={l.profiles} />
           </View>
 
-          <ContactActions phone={l.contact_phone} isOwn={isOwn} />
+          {isOwn ? (
+            <OwnerActions
+              listing={l}
+              busy={busy}
+              onEdit={() => router.push({ pathname: '/listing/edit/[id]', params: { id: l.id } })}
+              onRenew={() => run(async () => void (await renewListing(l.id)), load)}
+              onMarkSold={() => run(() => setListingStatus(l.id, 'sold'), load)}
+              onReactivate={() => run(() => setListingStatus(l.id, 'active'), load)}
+              onDelete={() => confirmDelete(l.id)}
+            />
+          ) : (
+            <ContactActions phone={l.contact_phone} isOwn={false} />
+          )}
         </View>
       </ScrollView>
     </>

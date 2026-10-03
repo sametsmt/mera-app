@@ -2,6 +2,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { fetchListings, type ListingListItem } from '@/lib/listings';
 
+// a, b'den daha eski mi? (feed sırası: created_at desc, id desc)
+function isOlder(a: ListingListItem, b: ListingListItem): boolean {
+  return a.created_at < b.created_at || (a.created_at === b.created_at && a.id < b.id);
+}
+
 function dedupe(items: ListingListItem[]): ListingListItem[] {
   const seen = new Set<string>();
   return items.filter((i) => (seen.has(i.id) ? false : (seen.add(i.id), true)));
@@ -58,7 +63,9 @@ export function useListingFeed(categoryId: number | null) {
     reset('initial');
   }, [reset]);
 
-  // Sekmeye dönüşte sessizce ilk sayfayı çekip mevcut listeyle birleştirir.
+  // Sekmeye dönüşte sessizce ilk sayfayı çekip mevcut listeyle birleştirir. Taze sayfanın kapsadığı
+  // aralıkta olup yanıtta bulunmayan ilanlar (silinen, satılan, süresi dolan) listeden çıkarılır;
+  // daha eski (sonraki sayfalardan yüklenmiş) ilanlara dokunulmaz.
   const silentRefresh = useCallback(async () => {
     if (!loaded.current) return;
     const mine = epoch.current;
@@ -67,7 +74,12 @@ export function useListingFeed(categoryId: number | null) {
       if (mine !== epoch.current) return;
       setItems((prev) => {
         const fresh = new Set(res.items.map((i) => i.id));
-        return dedupe([...res.items, ...prev.filter((i) => !fresh.has(i.id))]);
+        const last = res.items[res.items.length - 1];
+        // Sayfa dolu değilse yanıt tüm feed'dir (hiçbir şey eski kalmaz); doluysa sınır son ilandır.
+        const kept = prev.filter(
+          (i) => !fresh.has(i.id) && res.hasMore && last !== undefined && isOlder(i, last),
+        );
+        return dedupe([...res.items, ...kept]);
       });
       setHasMore((prev) => (page.current === 0 ? res.hasMore : prev));
     } catch {

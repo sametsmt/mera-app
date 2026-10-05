@@ -1,4 +1,4 @@
-import { useRouter } from 'expo-router';
+import { useRouter, type Href } from 'expo-router';
 import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
@@ -111,6 +111,13 @@ export default function ProfileScreen() {
           ) : null}
         </View>
 
+        <Button
+          title="Favorilerim"
+          icon="heart-outline"
+          variant="outline"
+          // typedRoutes tipleri dev server ile üretilir; yeni rota ilk başlatmaya kadar tipte yoktur.
+          onPress={() => router.push('/favorites' as Href)}
+        />
         <Button
           title="İlanlarım"
           icon="list-outline"

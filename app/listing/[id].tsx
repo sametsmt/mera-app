@@ -5,6 +5,7 @@ import { ActivityIndicator, Alert, Pressable, ScrollView, Share, StyleSheet, Tex
 
 import { Button } from '@/components/Button';
 import { ContactActions } from '@/components/listing/ContactActions';
+import { FavoriteButton } from '@/components/listing/FavoriteButton';
 import { InfoRows } from '@/components/listing/InfoRows';
 import { OwnerActions } from '@/components/listing/OwnerActions';
 import { PhotoGallery } from '@/components/listing/PhotoGallery';
@@ -132,9 +133,12 @@ export default function ListingDetailScreen() {
       <Stack.Screen
         options={{
           headerRight: () => (
-            <Pressable onPress={share} hitSlop={12} accessibilityRole="button" accessibilityLabel="Paylaş">
-              <Ionicons name="share-outline" size={24} color={colors.text} />
-            </Pressable>
+            <View style={styles.headerActions}>
+              <FavoriteButton listingId={l.id} sellerId={l.seller_id} size={24} />
+              <Pressable onPress={share} hitSlop={12} accessibilityRole="button" accessibilityLabel="Paylaş">
+                <Ionicons name="share-outline" size={24} color={colors.text} />
+              </Pressable>
+            </View>
           ),
         }}
       />
@@ -199,6 +203,7 @@ export default function ListingDetailScreen() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1, backgroundColor: colors.background },
+  headerActions: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   scroll: { paddingBottom: spacing.xl * 2 },
   content: { padding: spacing.md, gap: spacing.md, width: '100%', maxWidth: 560, alignSelf: 'center' },
   center: {

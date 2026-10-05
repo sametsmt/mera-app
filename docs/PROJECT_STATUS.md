@@ -1,6 +1,6 @@
 # MERA — Proje Durumu
 
-Son güncelleme: 2026-10-03 (dal `stage-3a`). `tsc --noEmit` temiz (kod değişikliklerinde çalıştırıldı).
+Son güncelleme: 2026-10-05 (dal `stage-3b`). `tsc --noEmit` temiz (3B kod değişikliklerinden sonra çalıştırıldı).
 
 Doğrulama dili: **"Samet elle denedi (sözlü bildirim)"** = Samet iOS simülatöründe (iPhone 18 Pro, iOS 27.0) elle denedi ve çalıştığını söyledi; ekran görüntüsü, test kaydı ya da kod kanıtı yok, otomatik test yok. **"SQL testi geçti"** = `README_MIGRATIONS.md`'deki testler Supabase'de çalıştırıldı ve geçti (Samet bildirdi). **"Doğrulanmadı"** = koddan çıkarıldı ama denenmedi.
 
@@ -17,11 +17,11 @@ MERA: Türkiye'de büyükbaş / küçükbaş / kanatlı hayvan alım-satım mobi
 | 2C.1 Thumbnail | Tamam | `0003_listing_thumbs.sql` |
 | 2D İlanlarım / düzenle / sil / yenile / satıldı | Tamam (kısmen sözlü doğrulama) | `0004` Supabase'de uygulandı; SQL testleri 1–7b geçti, `listings_guard` tetikleyicisi açık, test verisi kalmadı. Ekranlar: Samet elle denedi, çalıştı (sözlü bildirim). Storage dosya silme: bir ilan silindikten sonra tam kopya ve `thumbs/` dosyalarının kalmadığı elle doğrulandı (sözlü bildirim, kayıt yok). **Doğrulanmadı:** B kullanıcısının oturumuyla A'nın Storage dosyasını silme denemesi (ikinci hesap gerekiyor) |
 | 3A Feed'de arama ve filtre | Tamam (sözlü doğrulama) | Başlık araması, il, fiyat aralığı; migration yok. Samet simülatörde elle denedi, çalıştı (sözlü bildirim). Kod düzeyinde ayrıca denenmeyenler: PostgREST'te `*` davranışı (Riskler 13), büyük veride arama performansı (Riskler 12) |
-| 3B Favori | Yok | |
+| 3B Favori | Kod yazıldı; **0005 uygulanmadı; testler çalıştırılmadı; UI denenmedi** | `0005_favorites.sql` (yeni tablo `favorites`), kalp düğmesi (kart + detay), Favorilerim ekranı. Hiçbir parçası doğrulanmış sayılmaz; yalnızca `tsc` çalıştırıldı |
 | 4 Mesajlaşma, SMS doğrulama, şikayet/engelle, hesap silme | Yok | Mesajlar sekmesi `ComingSoon`, "Mesaj Gönder" butonu pasif |
 | 5 Admin paneli, AI ön moderasyon | Yok | `pending`/`rejected` status DB'de hazır, kullanan kod yok |
 
-Migration'lar 0001–0004 uzak Supabase'de uygulanmıştır (0004: Samet uygulandığını ve testlerin geçtiğini bildirdi). 3A yeni migration gerektirmez.
+Migration'lar 0001–0004 uzak Supabase'de uygulanmıştır; **0005 henüz uygulanmadı** (0004: Samet uygulandığını ve testlerin geçtiğini bildirdi). 3A yeni migration gerektirmez.
 
 **Hiç doğrulanmamış alanlar:** (a) B kullanıcısının oturumuyla A'nın Storage dosyasını silme denemesi, (b) Apple ile giriş, (c) Android'de herhangi bir şey.
 
@@ -59,20 +59,21 @@ app/                      Expo Router rotaları
   (tabs)/index.tsx        Feed (kategori chip + sonsuz kaydırma)
   (tabs)/post.tsx         İlan ver (ListingForm)
   (tabs)/messages.tsx     ComingSoon
-  (tabs)/profile.tsx      Profil düzenle, İlanlarım bağlantısı, çıkış
+  (tabs)/profile.tsx      Profil düzenle, Favorilerim ve İlanlarım bağlantıları, çıkış
   listing/[id].tsx        İlan detayı (sahibine durum + işlem butonları)
   listing/edit/[id].tsx   İlan düzenle (ListingForm)
   my-listings.tsx         İlanlarım
+  favorites.tsx           Favorilerim
 src/
-  providers/AuthProvider  session + loading context
+  providers/              AuthProvider (session + loading), FavoritesProvider (favori ilan kimlikleri, iyimser toggle)
   hooks/                  useListingFeed, useProfile, useReferenceData
-  lib/                    supabase, socialAuth(.native/.types), listings, listingForm, listingStatus, format, confirm
+  lib/                    supabase, socialAuth(.native/.types), listings, favorites, listingForm, listingStatus, escapeLike, format, confirm
   components/             Button, Avatar, ComingSoon, AppleSignInButton(.native)
   components/listing/     ListingForm (ilan ver + düzenle ortak formu), OwnerActions, StatusBadge,
-                          ListingCard (ownerView seçeneği), PhotoStrip (sıralama), PhotoGallery ve diğerleri
+                          ListingCard (ownerView seçeneği, kalp), FavoriteButton, FeedFilterSheet, PhotoStrip (sıralama), PhotoGallery ve diğerleri
   constants/turkeyCities  81 il
   theme/, types/database.ts (elle yazılmış tipler, generate edilmemiş; Functions: renew_listing)
-supabase/migrations/      0001–0004 (+ README_MIGRATIONS.md: her migration + RLS test SQL'leri)
+supabase/migrations/      0001–0005 (+ README_MIGRATIONS.md: her migration + RLS test SQL'leri)
 ```
 
 Platform ayrımı: `socialAuth.ts` / `AppleSignInButton.tsx` web sürümü (devre dışı); `.native` dosyalar iOS/Android. Apple yalnızca iOS.
@@ -87,6 +88,7 @@ Platform ayrımı: `socialAuth.ts` / `AppleSignInButton.tsx` web sürümü (devr
 | `0002_listings.sql` | `categories` / `animal_classes` / `breeds` (seed: 3 kategori, 15 sınıf, 20 ırk). `listings` (status active/sold/removed/pending/rejected, `expires_at` default now()+30 gün). `listing_images`. `listings_guard()` ve `listing_images_limit()` trigger'ları. Public `listing-images` bucket (5 MB; jpeg/png/webp) ve storage policy'leri. |
 | `0003_listing_thumbs.sql` | `listing_images.thumb_path` (nullable). INSERT policy'sini yeniden yazar (`path` `{uid}/`, `thumb_path` `{uid}/thumbs/` ile başlamalı). `grant insert (thumb_path)`. |
 | `0004_listing_management.sql` | `listings_guard()` sıkılaştırıldı (aşağıda). `renew_listing(uuid)` RPC: security definer; yalnızca sahibi, `active` ve süresi dolmuş/kalan ≤ 7 gün; yeni süre `expires_at = default`; `execute` yalnız `authenticated`. |
+| `0005_favorites.sql` | `favorites(user_id, listing_id, created_at)`; bileşik birincil anahtar; `profiles` ve `listings` silinince cascade. RLS: kendi satırını okur/siler; ekleme yalnızca kendi adına ve yalnızca başkasının yayındaki (active, süresi dolmamış) ilanı için. **Uygulanmadı.** |
 
 Trigger'lar:
 - `listings_guard` (0004 sonrası): animal_class/breed kategoriyle tutarlı olmalı. INSERT yalnızca `active`. UPDATE'te `seller_id` ve `created_at` değişmez. İstemci yalnızca `active/sold/removed` yapabilir. Açık geçişler: `active→sold`, `sold→active`, `active→removed`. `removed` son durumdur (kullanıcıdan değişmez). `pending`/`rejected` ilan istemciden hiç güncellenemez (DELETE serbest); Aşama 5'te bu kontrole admin kolu eklenecek (migration'da TODO). Muafiyet yalnızca `service_role`.
@@ -102,6 +104,7 @@ Genel: tüm tablolarda RLS açık, `anon` hiçbir şeye erişemez (`revoke all` 
 | categories / animal_classes / breeds | authenticated | yok | yok | yok |
 | listings | `active` ve süresi dolmamış, ya da kendi ilanı (her durum) | `seller_id = auth.uid()`; kolon listesi (status, expires_at yok) | kendi satırı; kolonlar: içerik alanları + `status` (geçişler guard'da); `expires_at` yalnız `renew_listing` ile | kendi satırı (her durumda) |
 | listing_images | görünür ilana ait olanlar | ilan sahibi; `path`/`thumb_path` kendi klasöründe | ilan sahibi; yalnız `position` | ilan sahibi |
+| favorites (0005, uygulanmadı) | yalnız kendi satırların | `user_id = auth.uid()` ve ilan `active`, `expires_at > now()`, `seller_id <> auth.uid()`; kolonlar: `user_id`, `listing_id` | yok | yalnız kendi satırların |
 | storage.objects (`listing-images`) | yalnız kendi klasörü | yalnız kendi klasörü | policy yok | yalnız kendi klasörü |
 
 Okuma storage'da public URL ile yapılır (`getPublicUrl`); `anon` için `storage.objects` policy'si yok (listeleme kapalı).
@@ -142,6 +145,16 @@ Ekranlar: `listing/[id].tsx` (butonlar `OwnerActions`), `listing/edit/[id].tsx`.
 - **Kim neyi yapar:** yalnızca `active` (süresi dolmuş dahil) ilan düzenlenir. `sold` önce geri alınır. `removed`, `pending`, `rejected` yalnızca silinebilir.
 - **Görünür durum:** `listingStatus.ts`. "Süresi doldu" ayrı status değil: `active` + `expires_at` geçmiş. Rozet ve kalan süre buradan.
 
+### Favoriler (3B, kod yazıldı; 0005 uygulanmadı, UI denenmedi)
+
+- **Durum kaynağı:** `FavoritesProvider` (`src/providers/FavoritesProvider.tsx`), oturum açılınca tek sorgu ile (`fetchFavoriteIds`, en fazla **1000** kimlik, en yeni favori önce) favori ilan kimliklerinin `Set`'ini kurar. Oturum değişince sıfırlanıp yeniden yüklenir. Kart, detay ve Favorilerim aynı durumu paylaşır.
+- **Bilinmeyen durum:** ilk yükleme bitene kadar kalp düğmesi pasif ve soluktur (boş görünüp sonra dolmaz). Yükleme hatasında düğme soluk kalır ve dokunuş yeniden yüklemeyi dener.
+- **Toggle (`toggle`):** iyimser güncelleme; hata olursa geri alınır ve tek bir `Alert` gösterilir (açıkken yenisi açılmaz). Aynı ilanın isteği sürerken dokunuş yok sayılır. Unique ihlali (`23505`) başarı sayılır.
+- **Kalp düğmesi (`FavoriteButton`):** kartta kapak görselinin sağ üstünde, detayda header'da paylaş düğmesinin yanında. Kendi ilanında ve İlanlarım'da görünmez. Favori sayısı hiçbir yerde gösterilmez.
+- **Favorilerim (`app/favorites.tsx`):** Profil sekmesinden. `fetchFavorites`: `favorites` + `listings!inner(LIST_SELECT)`, `created_at desc`, **en fazla 100** (sayfalama yok; daha eski favoriler listelenmez ama silinmez, ekranın altında not görünür). `!inner` ve limit, yayında olmayan ilanları ayıkladıktan sonra uygulanır: görünmeyen favoriler 100'lük kotayı yemez.
+- **Yayından düşen ilan:** listelenmez, favori satırı silinmez; ilan tekrar yayına girerse (yenilenir, `sold → active`) listede geri gelir. "Artık yayında değil" kartı gösterilemez: başkasının yayında olmayan ilanı RLS yüzünden gelmez. `listings!inner` ve istemcideki `isLive` süzmesi aynı kuralı uygular (`status = active` ve `expires_at > now`), `isLive` yalnızca savunma ve saat farkı içindir; kendi ilanı favorilenemediği için iki sonuç aynı olmalıdır (**koddan çıkarıldı, denenmedi**).
+- **Favorilerim'de kalbi kapatmak:** kart listeden hemen çıkmaz, kalp boşalır; kapalı kartlar ekrandan çıkarken ya da yenilemede (çekip yenile, ekrana dönüş) temizlenir.
+
 ## 8. Feed ve sayfalama
 
 - `fetchListings(FeedFilters & {page})`: `status = active` ve `expires_at > now` (RLS'e ek olarak istemcide de süzülür); `created_at desc, id desc`; `range(page*12, +11)`; her ilan için `listing_images` embed'i `position` sırasıyla `limit(1)` (yalnız kapak). İsteğe bağlı filtreler: kategori, il (`eq city`), fiyat alt/üst (`gte`/`lte`; boş ya da 0 = sınır yok), başlık araması. `hasMore = dönen == PAGE_SIZE (12)`.
@@ -156,7 +169,7 @@ Ekranlar: `listing/[id].tsx` (butonlar `OwnerActions`), `listing/edit/[id].tsx`.
 
 ## 9. Bilinen eksikler
 
-- Favori yok. Arama yalnızca başlıkta; ilçe, ırk, hayvan sınıfı filtresi yok. Mesajlaşma, SMS telefon doğrulama, şikayet/engelle, hesap silme yok. Admin/moderasyon yok.
+- Favorilerim en yeni 100 favoriyi gösterir, sayfalama yok. Arama yalnızca başlıkta; ilçe, ırk, hayvan sınıfı filtresi yok. Mesajlaşma, SMS telefon doğrulama, şikayet/engelle, hesap silme yok. Admin/moderasyon yok.
 - Kullanım Koşulları / Gizlilik Politikası giriş ekranında düz metin, bağlantı yok.
 - Test altyapısı yok (birim/e2e). 2D UI ve 3A elle denendi (Samet, sözlü bildirim); RLS testleri elle (SQL: `README_MIGRATIONS.md`).
 - **Doğrulanmamış kalemler:** (a) B kullanıcısının oturumuyla A'nın Storage dosyasını silme denemesi (ikinci hesap gerekiyor; SQL ile test edilemez, `README_MIGRATIONS.md` Storage notu), (b) Apple ile giriş, (c) Android'de herhangi bir şey.
@@ -186,6 +199,10 @@ Açık:
 16. **Doğrulanmamış (Apple ile giriş):** Apple ile giriş (`signInWithApple`) denenmedi. Apple Developer ve Supabase provider ayarları (SETUP.md) doğrulanmadı.
 17. **Doğrulanmamış (Android):** Android'de hiçbir şey (giriş, ilan akışı, Google Play Hizmetleri, fotoğraf izinleri) denenmedi.
 18. **Derleme ortamı:** yerel Xcode 27 derlemesi çalışmıyor; iOS build'i EAS'ta Xcode 26.0 görüntüsüyle alınmak zorunda (bkz. 2.1). SDK 58'e geçiş kararı bekliyor.
+19. **Favoriler tamamen doğrulanmadı.** 0005 uygulanmadı, RLS testleri çalıştırılmadı, UI denenmedi. Eksik koşullar: `listings!inner` iç içe `referencedTable` (`listings.listing_images`) sıralama/limit sözdizimi denenmedi; kalp ve Alert davranışı cihazda denenmedi.
+20. **Favori kimliği üst sınırı:** Provider en fazla 1000 favori kimliği yükler. Daha fazla favorisi olan kullanıcıda en eski favorilerin kalbi yanlışlıkla boş görünür (ve yeniden eklenmeye çalışılırsa unique ihlali başarı sayılır). DB'de satır sayısı sınırı yok.
+21. **Favori satırları birikir:** yayından düşen ilanların favori satırları silinmez (ilan silinene kadar kalır); temizleyen iş yok.
+22. **Kalp durumu eski olabilir:** başka cihazda yapılan favori değişikliği bu cihazda ancak provider yeniden yüklenince (oturum değişince) görünür; çekip yenileme provider'ı yeniden yüklemez.
 
 2D'de kapatılanlar (0004 uygulandı, SQL testleri geçti; ekran ve Storage silme sözlü bildirimle doğrulandı):
 - `removed → active` kullanıcıya kapandı; `pending`/`rejected` ilan içeriği artık düzenlenemez.

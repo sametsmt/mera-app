@@ -4,6 +4,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 
 import { AuthProvider, useAuth } from '@/providers/AuthProvider';
+import { FavoritesProvider } from '@/providers/FavoritesProvider';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -30,6 +31,10 @@ function RootNavigator() {
           options={{ headerShown: true, title: 'İlanı Düzenle', headerBackTitle: 'Geri', headerShadowVisible: false }}
         />
         <Stack.Screen
+          name="favorites"
+          options={{ headerShown: true, title: 'Favorilerim', headerBackTitle: 'Geri', headerShadowVisible: false }}
+        />
+        <Stack.Screen
           name="my-listings"
           options={{ headerShown: true, title: 'İlanlarım', headerBackTitle: 'Geri', headerShadowVisible: false }}
         />
@@ -45,7 +50,9 @@ export default function RootLayout() {
   return (
     <AuthProvider>
       <StatusBar style="dark" />
-      <RootNavigator />
+      <FavoritesProvider>
+        <RootNavigator />
+      </FavoritesProvider>
     </AuthProvider>
   );
 }

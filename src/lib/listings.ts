@@ -320,7 +320,7 @@ export function listingImageUrl(path: string): string {
 }
 
 // Listede telefon/açıklama gibi alanlar çekilmez; detay ve düzenleme için fetchListing kullanılır.
-const LIST_SELECT =
+export const LIST_SELECT =
   'id, seller_id, title, price, price_negotiable, city, district, status, expires_at, created_at, listing_images(path, thumb_path, position), categories(name, slug), animal_classes(name), breeds(name)';
 
 const DETAIL_SELECT =

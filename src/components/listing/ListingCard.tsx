@@ -2,6 +2,7 @@ import { memo } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { CoverPlaceholder } from '@/components/listing/CoverPlaceholder';
+import { FavoriteButton } from '@/components/listing/FavoriteButton';
 import { StatusBadge } from '@/components/listing/StatusBadge';
 import { formatPrice, relativeTime } from '@/lib/format';
 import { displayStatus, remainingText } from '@/lib/listingStatus';
@@ -34,6 +35,10 @@ function ListingCardBase({ item, onPress, ownerView }: Props) {
         <Image source={{ uri: listingImageUrl(cover.thumb_path ?? cover.path) }} style={styles.thumb} resizeMode="cover" />
       ) : (
         <CoverPlaceholder slug={item.categories?.slug} style={styles.thumb} />
+      )}
+      {/* İlanlarım'da kendi ilanların listelenir; kalp yalnızca başkalarının ilanlarında. */}
+      {ownerView ? null : (
+        <FavoriteButton listingId={item.id} sellerId={item.seller_id} size={18} style={styles.heart} />
       )}
       <View style={styles.body}>
         <Text style={styles.title} numberOfLines={ownerView ? 1 : 2}>
@@ -80,6 +85,15 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
     borderRadius: radius.md,
+  },
+  heart: {
+    position: 'absolute',
+    top: PADDING + 4,
+    left: PADDING + THUMB - 34,
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: 'rgba(255,255,255,0.9)',
   },
   thumb: { width: THUMB, height: THUMB, borderRadius: radius.sm, backgroundColor: colors.surface },
   body: { flex: 1, minWidth: 0 },

@@ -109,6 +109,18 @@ export type ListingImageInsert = {
 // path, thumb_path ve listing_id güncellenemez, yalnızca position.
 export type ListingImageUpdate = { position?: number };
 
+export type Favorite = {
+  user_id: string;
+  listing_id: string;
+  created_at: string;
+};
+
+// created_at istemciden yazılamaz (bkz. 0005_favorites.sql); UPDATE yok.
+export type FavoriteInsert = {
+  user_id: string;
+  listing_id: string;
+};
+
 export type Database = {
   public: {
     Tables: {
@@ -178,6 +190,27 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: 'listing_images_listing_id_fkey';
+            columns: ['listing_id'];
+            isOneToOne: false;
+            referencedRelation: 'listings';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      favorites: {
+        Row: Favorite;
+        Insert: FavoriteInsert;
+        Update: never;
+        Relationships: [
+          {
+            foreignKeyName: 'favorites_user_id_fkey';
+            columns: ['user_id'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'favorites_listing_id_fkey';
             columns: ['listing_id'];
             isOneToOne: false;
             referencedRelation: 'listings';

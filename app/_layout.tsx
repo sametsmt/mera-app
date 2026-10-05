@@ -23,7 +23,12 @@ function RootNavigator() {
   if (waiting) return null;
 
   return (
-    <Stack screenOptions={{ headerShown: false }}>
+    <Stack
+      screenOptions={{
+        headerShown: false,
+        // Tüm Stack ekranlarında geri düğmesi yalnızca ok (önceki ekran adı yazılmaz). Yalnızca iOS'ta etkili.
+        headerBackButtonDisplayMode: 'minimal',
+      }}>
       <Stack.Protected guard={!!session}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen

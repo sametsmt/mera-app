@@ -181,9 +181,10 @@ export function ListingForm({ initialValues = emptyValues, prefill, submitLabel,
         keyboardDismissMode="on-drag"
         automaticallyAdjustKeyboardInsets>
         <FormSection
+          variant="form"
           label="Fotoğraflar"
           required
-          hint="İlk fotoğraf kapak olarak gösterilir. En az 1, en fazla 8 fotoğraf."
+          hint="En az 1, en fazla 8 fotoğraf. İlk fotoğraf kapak olarak gösterilir."
           error={errors.photos}
           onLayout={anchor('photos')}>
           <PhotoStrip
@@ -192,6 +193,7 @@ export function ListingForm({ initialValues = emptyValues, prefill, submitLabel,
             onRemove={(i) => set({ photos: values.photos.filter((_, idx) => idx !== i) })}
             onMove={movePhoto}
             disabled={submitting}
+            error={!!errors.photos}
           />
         </FormSection>
 

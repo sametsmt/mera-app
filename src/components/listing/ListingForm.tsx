@@ -195,7 +195,7 @@ export function ListingForm({ initialValues = emptyValues, prefill, submitLabel,
           />
         </FormSection>
 
-        <FormSection label="Kategori" required error={errors.category} onLayout={anchor('category')}>
+        <FormSection variant="form" label="Kategori" required error={errors.category} onLayout={anchor('category')}>
           <ChipGroup
             options={ref.categories.map((c) => ({ value: c.id, label: c.name }))}
             selected={values.categoryId}
@@ -203,7 +203,7 @@ export function ListingForm({ initialValues = emptyValues, prefill, submitLabel,
           />
         </FormSection>
 
-        <FormSection label="Hayvan sınıfı" required error={errors.animalClass} onLayout={anchor('animalClass')}>
+        <FormSection variant="form" label="Hayvan sınıfı" required error={errors.animalClass} onLayout={anchor('animalClass')}>
           {values.categoryId == null ? (
             <Text style={styles.muted}>Önce kategori seçin.</Text>
           ) : (
@@ -216,6 +216,7 @@ export function ListingForm({ initialValues = emptyValues, prefill, submitLabel,
         </FormSection>
 
         <SelectField
+          variant="form"
           label="Irk"
           value={breedName}
           placeholder={values.categoryId == null ? 'Önce kategori seçin' : 'Irk seçin (isteğe bağlı)'}
@@ -224,6 +225,7 @@ export function ListingForm({ initialValues = emptyValues, prefill, submitLabel,
         />
 
         <TextField
+          variant="form"
           label="Başlık"
           required
           value={values.title}
@@ -235,6 +237,7 @@ export function ListingForm({ initialValues = emptyValues, prefill, submitLabel,
         />
 
         <TextField
+          variant="form"
           label="Açıklama"
           value={values.description}
           onChangeText={(description) => set({ description })}
@@ -246,25 +249,33 @@ export function ListingForm({ initialValues = emptyValues, prefill, submitLabel,
           onAnchorLayout={anchor('description')}
         />
 
-        <View style={styles.group} onLayout={anchor('price')}>
-          <TextField
-            label="Fiyat"
-            required
-            value={formatThousands(values.price)}
-            onChangeText={(t) => set({ price: digitsOnly(t).slice(0, 9).replace(/^0+/, '') })}
-            keyboardType="number-pad"
-            placeholder="0"
-            suffix="₺"
-            error={errors.price}
-          />
-          <SwitchRow
-            label="Pazarlık payı var"
-            value={values.priceNegotiable}
-            onChange={(priceNegotiable) => set({ priceNegotiable })}
-          />
+        {/* Fiyat kutusu ve anahtar yan yana; satır ScrollView içeriğinin doğrudan çocuğu (anchor y bozulmasın). */}
+        <View style={styles.priceRow} onLayout={anchor('price')}>
+          <View style={styles.priceField}>
+            <TextField
+              variant="form"
+              label="Fiyat"
+              required
+              value={formatThousands(values.price)}
+              onChangeText={(t) => set({ price: digitsOnly(t).slice(0, 9).replace(/^0+/, '') })}
+              keyboardType="number-pad"
+              placeholder="0"
+              suffix="₺"
+              error={errors.price}
+            />
+          </View>
+          <View style={styles.priceSwitch}>
+            <SwitchRow
+              compact
+              label="Pazarlık payı var"
+              value={values.priceNegotiable}
+              onChange={(priceNegotiable) => set({ priceNegotiable })}
+            />
+          </View>
         </View>
 
         <TextField
+          variant="form"
           label="Adet"
           required
           value={values.quantity}
@@ -274,8 +285,9 @@ export function ListingForm({ initialValues = emptyValues, prefill, submitLabel,
           onAnchorLayout={anchor('quantity')}
         />
 
-        <FormSection label="Cinsiyet">
+        <FormSection variant="form" label="Cinsiyet">
           <ChipGroup
+            variant="segment"
             options={GENDERS}
             selected={values.gender}
             allowClear
@@ -284,6 +296,7 @@ export function ListingForm({ initialValues = emptyValues, prefill, submitLabel,
         </FormSection>
 
         <TextField
+          variant="form"
           label="Yaş (ay)"
           value={values.ageMonths}
           onChangeText={(t) => set({ ageMonths: digitsOnly(t).slice(0, 3) })}
@@ -295,6 +308,7 @@ export function ListingForm({ initialValues = emptyValues, prefill, submitLabel,
         />
 
         <TextField
+          variant="form"
           label="Kilo"
           value={values.weightKg}
           onChangeText={(t) => set({ weightKg: t.replace(/[^\d.,]/g, '').slice(0, 8) })}
@@ -306,6 +320,7 @@ export function ListingForm({ initialValues = emptyValues, prefill, submitLabel,
         />
 
         <SelectField
+          variant="form"
           label="İl"
           required
           value={values.city || null}
@@ -316,6 +331,7 @@ export function ListingForm({ initialValues = emptyValues, prefill, submitLabel,
         />
 
         <TextField
+          variant="form"
           label="İlçe"
           required
           value={values.district}
@@ -334,6 +350,7 @@ export function ListingForm({ initialValues = emptyValues, prefill, submitLabel,
           />
           {values.showPhone ? (
             <TextField
+              variant="form"
               label="Telefon"
               required
               value={formatPhone(values.phone)}
@@ -393,6 +410,10 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
   },
   group: { gap: spacing.sm },
+  priceRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md },
+  priceField: { flex: 1 },
+  // Anahtar, etiket + kutu yüksekliğine göre kutunun hizasında durur (yaklaşık etiket 28 + kutu ortası).
+  priceSwitch: { flexShrink: 1, maxWidth: '48%', marginTop: spacing.xl + 6 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.lg, backgroundColor: colors.background },
   errorText: { fontSize: fontSize.md, color: colors.danger, textAlign: 'center' },
   retry: { alignSelf: 'stretch', marginTop: spacing.md },

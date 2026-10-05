@@ -22,6 +22,7 @@ MERA: Türkiye'de büyükbaş / küçükbaş / kanatlı hayvan alım-satım mobi
 | 4A-2 Hesap silme | 0007 Supabase'de uygulandı ve doğrulandı; hesap silme akışı simülatörde elle denendi (Samet bildirdi) | `0007_delete_account.sql`: `delete_my_account()`; `src/lib/account.ts`; Profil > Hesabı sil, `app/delete-account.tsx`. Apple token iptali eksik (mağaza öncesi) |
 | 4A-3 Kullanım Koşulları, Gizlilik Politikası, iletişim | Kod yazıldı; **UI denenmedi** | `app/legal/terms.tsx`, `app/legal/privacy.tsx`, yapılandırma `src/constants/legal.ts` (**yer tutucular dolu değil**), metinler `src/constants/legalTexts.ts`. Giriş ekranından ve Profil > Yasal ve destek'ten açılır. Hukuki inceleme yapılmadı. Bkz. "Mağaza gönderim kontrol listesi" |
 | UI Giriş akışı (dal `stage-ui-giris`) | Kod yazıldı; **UI denenmedi** | Üç tanıtım slaydı (yalnızca ilk açılışta) + yenilenen hoş geldin/giriş ekranı. Yalnızca görünüm; giriş mantığı değişmedi. Referans: `docs/design/giris-akisi.png` (5 ekranlı Stitch çıktısı). Fotoğraflar ve nihai logo geçici (açık maddeler aşağıda) |
+| UI Tema ve alt çubuk (dal `stage-ui-ortak`) | Kod yazıldı; **UI denenmedi** | Özel alt çubuk (Ana Sayfa, ortada büyük yeşil "+" İlan Ver, Profil), İlan Ver'de çubuk gizli + geri oku, Mesajlar sekmesi gizli (`href: null`), tema'ya tasarım değerleri eklendi. Yalnızca görünüm; veri ve sorgu dosyaları değişmedi |
 | 4 (kalan) Mesajlaşma, SMS doğrulama | Yok | Mesajlar sekmesi `ComingSoon`, "Mesaj Gönder" butonu pasif |
 | 5 Admin paneli, AI ön moderasyon | Yok | `pending`/`rejected` status DB'de hazır, kullanan kod yok |
 
@@ -62,7 +63,7 @@ app/                      Expo Router rotaları
   (auth)/login.tsx        Google / Apple giriş
   (tabs)/index.tsx        Feed (kategori chip + sonsuz kaydırma)
   (tabs)/post.tsx         İlan ver (ListingForm)
-  (tabs)/messages.tsx     ComingSoon
+  (tabs)/messages.tsx     ComingSoon (çubukta gizli, href: null; dosya ve rota durur)
   (tabs)/profile.tsx      Profil düzenle, Favorilerim, Engellediklerim ve İlanlarım bağlantıları, çıkış, Hesabı sil (tehlike alanı)
   listing/[id].tsx        İlan detayı (sahibine durum + işlem butonları)
   listing/edit/[id].tsx   İlan düzenle (ListingForm)
@@ -82,6 +83,7 @@ src/
                           ListingCard (ownerView seçeneği, kalp), FavoriteButton, ModerationActions, ReportSheet, FeedFilterSheet, PhotoStrip (sıralama), PhotoGallery ve diğerleri
   constants/turkeyCities  81 il
   constants/legal.ts      yasal yapılandırma (yer tutucular!); constants/legalTexts.ts: politika ve koşul metinleri
+  components/navigation/  MeraTabBar (özel alt çubuk), TabsBackButton (İlan Ver geri oku)
   theme/, types/database.ts (elle yazılmış tipler, generate edilmemiş; Functions: renew_listing)
 supabase/migrations/      0001–0007 (+ README_MIGRATIONS.md: her migration + RLS test SQL'leri)
 ```
@@ -205,6 +207,16 @@ Ekranlar: `listing/[id].tsx` (butonlar `OwnerActions`), `listing/edit/[id].tsx`.
 - **Uygulanmayanlar (referansta var):** e-posta ile devam et, "veya" ayırıcısı, "Hesabın yok mu? Kayıt ol", "Giriş yapmadan keşfet", konum ekranı, slayt 2'deki 4 adımlı sihirbaz görseli.
 - **Geçici öğeler:** fotoğraflar yerine düz zemin ve emoji (`src/constants/onboardingImages.ts`, "GEÇİCİ: gerçek görselle değişecek"); logo mevcut sarı M karosu + MERA yazısı (`BrandLogo`, tek yerden değişir; referanstaki yaprak simgesi eklenmedi); başlık vurgu renkleri (`limeOnDark #C5E063`, `headlineOnLight #1B5E20`) referanstan gözle **tahmin**, `src/theme/index.ts`'te tek yerde.
 
+### Tema ve alt çubuk (UI, kod yazıldı; UI denenmedi)
+
+- **Alt çubuk (`src/components/navigation/MeraTabBar.tsx`, `app/(tabs)/_layout.tsx`'te `tabBar` ile):** üç öğe, Ana Sayfa (ev), ortada büyük yuvarlak yeşil "+" (etiketi "İlan Ver", çubuğun üst kenarından yukarı taşar), Profil (kişi). Etkin öğe yeşil dolu simge ve kalın etiket, diğerleri soluk anahat. Çubuk yalnızca `index`, `post`, `profile` rotalarını açık listeyle çizer (`href: null` seçeneklerden çıkarıldığı için `href` okunamaz).
+- **Taşan düğme ve dokunma:** özel `tabBar`'ın dış kabı çubuk yüksekliği + taşma payı (28 px) kadardır; satır ve orta hücre bu payı da kapsar, böylece taşan düğmenin etrafı dokunulabilir ve dokunma alanı kabın dışına çıkmaz (yalnız `tabBarButton` ile taşırma Android'de dokunmayı kaybettirirdi). Dış kap sahne zeminiyle aynı renktedir (`colors.background`). Erişilebilirlik: orta düğme `button` rolü, etiket "İlan Ver"; diğerleri `tab` rolü ve `selected` durumu.
+- **Gizlenme:** İlan Ver odaktayken ve klavye açıkken çubuk `null` döner (varsayılan `tabBarHideOnKeyboard` yalnızca varsayılan çubukta çalışır; `Keyboard` olaylarıyla yeniden yazıldı). Alt güvenli alan `insets.bottom` ile.
+- **İlan Ver:** sekme olarak kalır (dosya taşınmadı, form içeriği ve mantığı değişmedi); başlıkta ortalı "İlan Ver" ve sol üstte geri oku (`headerLeft`, yalnızca bu sekmenin seçeneği; Stack başlıklarına dokunulmadı). Tabs `backBehavior="history"`: geri oku ve **Android donanım geri tuşu** bir önceki sekmeye döner, geçmişte tek sekme varsa uygulama kapanır (koddan çıkarım, **Android'de denenmedi**). Form durumu sekme arka planda yaşadığı için sekmeler arası korunur.
+- **Mesajlar:** `messages.tsx` silinmedi, `href: null` ile gizli; `/messages` doğrudan bağlantıyla açılabilir, uygulamada ona giden çağrı yok.
+- **Tema:** `src/theme/index.ts`'e yalnızca yeni anahtarlar: `colors.ink #1F2937`, `colors.inkMuted #6B7280`, `colors.line #E5E7EB`, `colors.card #FFFFFF`, `typeScale { caption 13, body 16, title 18, heading 24 }`. Mevcut anahtarlar ve değerler değişmedi. Eşleşme: `ink≈text`, `inkMuted≈textMuted`, `line≈border`, `typeScale.title/heading` mevcut `fontSize.lg/xl`'in tasarım karşılığı (değerler farklı olduğu için yerinde değiştirilmedi). Diğer ekranların bu anahtarlara geçişi sonraki aşamalar.
+- **Alt boşluk (koddan çıkarım, denenmedi):** çubuk artık sahnenin altında normal akışta bir dış kap (taşma payı dahil). Ana Sayfa ve Profil içerikleri çubuğun arkasına girmez; kendi alt dolguları (32 ve 64) önceki varsayılan çubuğa göre kalan boşluğu ~28 px artırır, sorun değil. İlan Ver'de çubuk yokken sahne ekranın alt kenarına uzanır; formun alt dolgusu (64) alt güvenli alandan (en çok ~34) büyük, içerik örtülmez.
+
 ## 8. Feed ve sayfalama
 
 - `fetchListings(FeedFilters & {page})`: `status = active` ve `expires_at > now` (RLS'e ek olarak istemcide de süzülür); `created_at desc, id desc`; `range(page*12, +11)`; her ilan için `listing_images` embed'i `position` sırasıyla `limit(1)` (yalnız kapak). İsteğe bağlı filtreler: kategori, il (`eq city`), fiyat alt/üst (`gte`/`lte`; boş ya da 0 = sınır yok), başlık araması. `hasMore = dönen == PAGE_SIZE (12)`.
@@ -220,6 +232,7 @@ Ekranlar: `listing/[id].tsx` (butonlar `OwnerActions`), `listing/edit/[id].tsx`.
 ## 9. Bilinen eksikler
 
 - **Mağazaya göndermeden önce (açık):** hesap silinirken Apple (Sign in with Apple) token iptali yok; Apple Developer hesabı olmadığı için test edilemiyor. Kullanım Koşulları ve Gizlilik Politikası için bkz. "Mağaza gönderim kontrol listesi".
+- **Tema ve alt çubuk açık maddeler:** (1) Ana Sayfa, İlan Detayı, Profil, İlan Ver ve diğer ekranların tasarıma göre görünümü (bu aşamada yalnızca çubuk ve tema); (2) tasarımda İlanlarım, Favorilerim, Engellediklerim ekranlarında da alt çubuk görünüyor (Profil etkin); bizde bunlar sekmelerin dışında Stack ekranı, çubuk yok; (3) Mesajlar tasarımı v2 (şu an çubukta gizli); (4) başlıkta `headerTitleAlign: 'center'` yalnızca İlan Ver için; diğer sekme başlıkları ve Stack başlıkları değişmedi; (5) Android donanım geri tuşu ve klavye davranışı denenmedi.
 - **Giriş akışı açık maddeler:** (1) gerçek ve lisanslı fotoğraflar (referanstaki fotoğraflar mockup, telif belirsiz; kullanılmadı); (2) nihai logo; (3) misafir erişimi: referansta "Giriş yapmadan keşfet" var ama uygulamada anonim ilan okuma yok (`anon` hiçbir şeye erişemez), ayrı bir aşamada ele alınacak ve mağaza kuralı doğrulanmadı; (4) referansın konum ekranı ve "e-posta ile devam et / kayıt ol" akışları sonraki aşamalar; (5) başlık vurgu renklerinin referansla karşılaştırılması.
 - Şikayetleri okuyacak/işleyecek admin arayüzü yok (Aşama 5); şikayetler yalnız `service_role` ile okunur. Engel tek yönlüdür. Favorilerim en yeni 100 favoriyi gösterir, sayfalama yok. Arama yalnızca başlıkta; ilçe, ırk, hayvan sınıfı filtresi yok. Mesajlaşma, SMS telefon doğrulama, şikayet/engelle, hesap silme yok. Admin/moderasyon yok.
 - Kullanım Koşulları ve Gizlilik Politikası ekranları var (4A-3) ama yer tutucular dolu değil ve hukuki inceleme yapılmadı; uygulama içinden bir kullanıcının "hesap kapatma / ilan kaldırma" yönetimi (hakkın beyanı) için arayüz yok.

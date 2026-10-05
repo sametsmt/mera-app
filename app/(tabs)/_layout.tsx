@@ -1,32 +1,35 @@
-import { Ionicons } from '@expo/vector-icons';
-import type { ColorValue } from 'react-native';
-import { Tabs } from 'expo-router';
+import { Tabs, router } from 'expo-router';
 
+import { MeraTabBar } from '@/components/navigation/MeraTabBar';
+import { TabsBackButton } from '@/components/navigation/TabsBackButton';
 import { colors } from '@/theme';
-
-type IconName = keyof typeof Ionicons.glyphMap;
-
-const tab = (title: string, active: IconName, inactive: IconName) => ({
-  title,
-  tabBarIcon: ({ color, size, focused }: { color: ColorValue; size: number; focused: boolean }) => (
-    <Ionicons name={focused ? active : inactive} size={size} color={color} />
-  ),
-});
 
 export default function TabsLayout() {
   return (
     <Tabs
+      // Varsayılan "ilk sekmeye dön" yerine geçmiş: İlan Ver'in geri oku ve Android donanım geri tuşu bir önceki
+      // sekmeye döner (geçmişte yalnızca tek sekme varsa uygulama kapanır). Android'de denenmedi.
+      backBehavior="history"
+      tabBar={(props) => <MeraTabBar {...props} />}
       screenOptions={{
-        tabBarActiveTintColor: colors.primary,
-        tabBarInactiveTintColor: colors.textMuted,
         headerTitleStyle: { color: colors.text, fontWeight: '700' },
         headerShadowVisible: false,
         sceneStyle: { backgroundColor: colors.background },
       }}>
-      <Tabs.Screen name="index" options={{ ...tab('Ana Sayfa', 'home', 'home-outline'), headerShown: false }} />
-      <Tabs.Screen name="post" options={tab('İlan Ver', 'add-circle', 'add-circle-outline')} />
-      <Tabs.Screen name="messages" options={tab('Mesajlar', 'chatbubbles', 'chatbubbles-outline')} />
-      <Tabs.Screen name="profile" options={tab('Profil', 'person', 'person-outline')} />
+      <Tabs.Screen name="index" options={{ title: 'Ana Sayfa', headerShown: false }} />
+      <Tabs.Screen
+        name="post"
+        options={({ navigation }) => ({
+          title: 'İlan Ver',
+          headerTitleAlign: 'center',
+          headerLeft: () => (
+            <TabsBackButton onPress={() => (navigation.canGoBack() ? navigation.goBack() : router.navigate('/'))} />
+          ),
+        })}
+      />
+      {/* Mesajlar henüz çubukta görünmez; dosya ve rota durur (href: null ile gizli). */}
+      <Tabs.Screen name="messages" options={{ title: 'Mesajlar', href: null }} />
+      <Tabs.Screen name="profile" options={{ title: 'Profil' }} />
     </Tabs>
   );
 }

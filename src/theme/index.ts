@@ -20,6 +20,11 @@ export const colors = {
   // TAHMİN: referans görselden gözle alınmış değerler; piksel örneklemesi yapılmadı. Değiştirmek için tek yer burası.
   limeOnDark: '#C5E063', // koyu zeminde başlık vurgusu
   headlineOnLight: '#1B5E20', // açık zeminde başlık vurgusu
+  // Tasarım (Stitch) renk sistemi. Mevcut ekranlar henüz kullanmaz; eski karşılıkları: ink~text, inkMuted~textMuted, line~border.
+  ink: '#1F2937',
+  inkMuted: '#6B7280',
+  line: '#E5E7EB',
+  card: '#FFFFFF',
 } as const;
 
 export const spacing = {
@@ -44,4 +49,12 @@ export const fontSize = {
   xl: 28,
 } as const;
 
-export const theme = { colors, spacing, radius, fontSize };
+// Tasarımın yazı boyutu ölçeği (13/16/18/24). Mevcut fontSize (20/28) ekranları etkilediği için yerinde değiştirilmedi.
+export const typeScale = {
+  caption: 13,
+  body: 16,
+  title: 18,
+  heading: 24,
+} as const;
+
+export const theme = { colors, spacing, radius, fontSize, typeScale };

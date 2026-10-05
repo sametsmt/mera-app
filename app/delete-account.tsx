@@ -1,6 +1,18 @@
+import { Ionicons } from '@expo/vector-icons';
 import { usePreventRemove } from '@react-navigation/native';
+import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import {
+  Alert,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 
 import { Button } from '@/components/Button';
 import {
@@ -11,9 +23,10 @@ import {
   type DeleteStep,
 } from '@/lib/account';
 import { useAuth } from '@/providers/AuthProvider';
-import { colors, fontSize, radius, spacing } from '@/theme';
+import { colors, fontSize, radius, spacing, typeScale } from '@/theme';
 
 export default function DeleteAccountScreen() {
+  const router = useRouter();
   const { session } = useAuth();
   const userId = session?.user.id;
   const [confirmText, setConfirmText] = useState('');
@@ -48,12 +61,15 @@ export default function DeleteAccountScreen() {
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag">
-        <Text style={styles.title}>Hesabınızı silmek üzeresiniz</Text>
-        <Text style={styles.body}>
-          Hesabınız, ilanlarınız, fotoğraflarınız, favorileriniz ve engelleriniz kalıcı olarak silinir. Bu işlem geri
-          alınamaz.
-        </Text>
-        <Text style={styles.body}>Şikayet kayıtları güvenlik amacıyla saklanır.</Text>
+        <View style={styles.warning}>
+          <Ionicons name="warning-outline" size={40} color={colors.danger} />
+          <Text style={styles.title}>Hesabı sil</Text>
+          <Text style={styles.body}>
+            Hesabın, ilanların, fotoğrafların, favorilerin ve engellerin kalıcı olarak silinir. Şikayet kayıtları
+            güvenlik amacıyla saklanır.
+          </Text>
+          <Text style={styles.body}>Bu işlem geri alınamaz.</Text>
+        </View>
 
         <View style={styles.field}>
           <Text style={styles.label}>Onaylamak için SİL yazın</Text>
@@ -75,12 +91,21 @@ export default function DeleteAccountScreen() {
 
         <Button
           title="Hesabımı kalıcı olarak sil"
-          icon="trash-outline"
-          variant="danger"
+          variant="dangerFilled"
           onPress={submit}
           loading={busy}
           disabled={!confirmed}
         />
+
+        <Pressable
+          onPress={() => router.back()}
+          disabled={busy}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel="Vazgeç"
+          style={[styles.cancel, busy && { opacity: 0.55 }]}>
+          <Text style={styles.cancelText}>Vazgeç</Text>
+        </Pressable>
       </ScrollView>
     </KeyboardAvoidingView>
   );
@@ -96,19 +121,30 @@ const styles = StyleSheet.create({
     maxWidth: 560,
     alignSelf: 'center',
   },
-  title: { fontSize: fontSize.lg, fontWeight: '700', color: colors.danger },
-  body: { fontSize: fontSize.md, lineHeight: 22, color: colors.text },
+  warning: {
+    alignItems: 'center',
+    gap: spacing.sm,
+    padding: spacing.lg,
+    borderRadius: radius.lg,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.danger,
+    backgroundColor: colors.dangerSoft,
+  },
+  title: { fontSize: typeScale.heading, lineHeight: 30, fontWeight: '800', color: colors.ink, textAlign: 'center' },
+  body: { fontSize: fontSize.md, lineHeight: 22, color: colors.ink, textAlign: 'center' },
   field: { gap: spacing.xs, marginTop: spacing.sm },
-  label: { fontSize: fontSize.sm, fontWeight: '600', color: colors.textMuted },
+  label: { fontSize: fontSize.sm, fontWeight: '600', color: colors.ink },
   input: {
     minHeight: 48,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: colors.line,
     borderRadius: radius.md,
     paddingHorizontal: spacing.md,
     fontSize: fontSize.md,
-    color: colors.text,
-    backgroundColor: colors.white,
+    color: colors.ink,
+    backgroundColor: colors.card,
   },
-  progress: { fontSize: fontSize.sm, color: colors.textMuted, textAlign: 'center' },
+  progress: { fontSize: fontSize.sm, color: colors.inkMuted, textAlign: 'center' },
+  cancel: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  cancelText: { fontSize: fontSize.md, fontWeight: '600', color: colors.primary },
 });

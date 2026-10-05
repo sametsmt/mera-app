@@ -4,6 +4,7 @@ import { Alert, FlatList, StyleSheet, Text, View } from 'react-native';
 
 import { Avatar } from '@/components/Avatar';
 import { Button } from '@/components/Button';
+import { EmptyState } from '@/components/EmptyState';
 import { confirmAction } from '@/lib/confirm';
 import { ModerationError, fetchBlockedUsers, unblockUser, type BlockedUser } from '@/lib/moderation';
 import { useAuth } from '@/providers/AuthProvider';
@@ -85,10 +86,11 @@ export default function BlockedUsersScreen() {
 
   if (state.items.length === 0) {
     return (
-      <View style={styles.center}>
-        <Text style={styles.emptyTitle}>Engellediğiniz kullanıcı yok</Text>
-        <Text style={styles.muted}>Bir ilanın detayından satıcıyı engelleyebilirsiniz.</Text>
-      </View>
+      <EmptyState
+        icon="person-remove-outline"
+        title="Engellediğin kimse yok"
+        text="Engellediğin kullanıcıların ilanlarını görmezsin."
+      />
     );
   }
 
@@ -101,13 +103,13 @@ export default function BlockedUsersScreen() {
       ItemSeparatorComponent={() => <View style={{ height: spacing.sm }} />}
       renderItem={({ item }) => (
         <View style={styles.row}>
-          <Avatar uri={item.profiles?.avatar_url} name={item.profiles?.full_name} size={44} />
+          <Avatar uri={item.profiles?.avatar_url} name={item.profiles?.full_name} size={48} />
           <Text style={styles.name} numberOfLines={1}>
             {item.profiles?.full_name || 'İsimsiz kullanıcı'}
           </Text>
           <Button
             title="Engeli kaldır"
-            variant="outline"
+            variant="outlinePrimary"
             onPress={() => unblock(item)}
             loading={busyId === item.blocked_id}
             disabled={busyId !== null}
@@ -127,13 +129,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.md,
     padding: spacing.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.md,
-    backgroundColor: colors.white,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.line,
+    borderRadius: radius.lg,
+    backgroundColor: colors.card,
   },
-  name: { flex: 1, fontSize: fontSize.md, fontWeight: '600', color: colors.text },
-  unblock: { minHeight: 40, paddingHorizontal: spacing.sm + 4 },
+  name: { flex: 1, fontSize: fontSize.md, fontWeight: '600', color: colors.ink },
+  unblock: { minHeight: 36, paddingHorizontal: spacing.sm + 4 },
   center: {
     flex: 1,
     alignItems: 'center',
@@ -142,7 +144,6 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     backgroundColor: colors.background,
   },
-  emptyTitle: { fontSize: fontSize.lg, fontWeight: '700', color: colors.text, textAlign: 'center' },
   muted: { fontSize: fontSize.md, color: colors.textMuted, textAlign: 'center' },
   errorText: { fontSize: fontSize.md, color: colors.danger, textAlign: 'center' },
   action: { alignSelf: 'stretch', marginTop: spacing.md },

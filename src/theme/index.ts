@@ -25,6 +25,7 @@ export const colors = {
   inkMuted: '#6B7280',
   line: '#E5E7EB',
   card: '#FFFFFF',
+  dangerSoft: '#FBEAEA', // uyarı kartı zemini
 } as const;
 
 export const spacing = {

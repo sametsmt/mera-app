@@ -323,8 +323,10 @@ export function listingImageUrl(path: string): string {
 export const LIST_SELECT =
   'id, seller_id, title, price, price_negotiable, city, district, status, expires_at, created_at, listing_images(path, thumb_path, position), categories(name, slug), animal_classes(name), breeds(name)';
 
+// profiles gömmesi açık kısıt adıyla: favorites (0005) listings ile profiles arasında ikinci bir yol açtığı için
+// `profiles(...)` belirsiz kalır (PostgREST PGRST201, birden fazla ilişki).
 const DETAIL_SELECT =
-  'id, seller_id, category_id, animal_class_id, breed_id, title, description, price, price_negotiable, quantity, gender, age_months, weight_kg, city, district, contact_phone, status, expires_at, created_at, listing_images(id, path, thumb_path, position), categories(name, slug), animal_classes(name), breeds(name), profiles(full_name, avatar_url, account_type, created_at)';
+  'id, seller_id, category_id, animal_class_id, breed_id, title, description, price, price_negotiable, quantity, gender, age_months, weight_kg, city, district, contact_phone, status, expires_at, created_at, listing_images(id, path, thumb_path, position), categories(name, slug), animal_classes(name), breeds(name), profiles!listings_seller_id_fkey(full_name, avatar_url, account_type, created_at)';
 
 // Feed arama ve filtreleri. Boş/null alan = o alanda filtre yok.
 export type FeedFilters = {

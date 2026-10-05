@@ -286,7 +286,9 @@ type ListColumns =
   | 'district'
   | 'status'
   | 'expires_at'
-  | 'created_at';
+  | 'created_at'
+  | 'age_months'
+  | 'weight_kg';
 
 type DetailColumns =
   | ListColumns
@@ -321,7 +323,7 @@ export function listingImageUrl(path: string): string {
 
 // Listede telefon/açıklama gibi alanlar çekilmez; detay ve düzenleme için fetchListing kullanılır.
 export const LIST_SELECT =
-  'id, seller_id, title, price, price_negotiable, city, district, status, expires_at, created_at, listing_images(path, thumb_path, position), categories(name, slug), animal_classes(name), breeds(name)';
+  'id, seller_id, title, price, price_negotiable, city, district, status, expires_at, created_at, age_months, weight_kg, listing_images(path, thumb_path, position), categories(name, slug), animal_classes(name), breeds(name)';
 
 // profiles gömmesi açık kısıt adıyla: favorites (0005) listings ile profiles arasında ikinci bir yol açtığı için
 // `profiles(...)` belirsiz kalır (PostgREST PGRST201, birden fazla ilişki).

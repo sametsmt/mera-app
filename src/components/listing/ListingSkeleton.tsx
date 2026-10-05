@@ -3,10 +3,11 @@ import { StyleSheet, View } from 'react-native';
 import { CARD_HEIGHT } from '@/components/listing/ListingCard';
 import { colors, radius, spacing } from '@/theme';
 
-export function ListingSkeleton() {
+// compact: Ana Sayfa'nın kompakt kartına uygun iskelet (varsayılan eski görünüm).
+export function ListingSkeleton({ compact }: { compact?: boolean } = {}) {
   return (
-    <View style={styles.card} accessibilityLabel="Yükleniyor">
-      <View style={styles.thumb} />
+    <View style={[styles.card, compact && styles.cardCompact]} accessibilityLabel="Yükleniyor">
+      <View style={[styles.thumb, compact && styles.thumbCompact]} />
       <View style={styles.lines}>
         <View style={[styles.line, { width: '90%' }]} />
         <View style={[styles.line, { width: '60%' }]} />
@@ -29,6 +30,8 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     backgroundColor: colors.white,
   },
+  cardCompact: { height: 120, borderRadius: radius.lg },
+  thumbCompact: { width: 96, height: 96 },
   thumb: { width: SIZE, height: SIZE, borderRadius: radius.sm, backgroundColor: colors.surface },
   lines: { flex: 1, gap: spacing.sm, paddingTop: 4 },
   line: { height: 14, borderRadius: 7, backgroundColor: colors.surface },

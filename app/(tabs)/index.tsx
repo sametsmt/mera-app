@@ -1,18 +1,19 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useFocusEffect, useRouter } from 'expo-router';
+import { useFocusEffect, useRouter, type Href } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { BrandLogo } from '@/components/brand/BrandLogo';
 import { Button } from '@/components/Button';
-import { ChipGroup } from '@/components/listing/ChipGroup';
+import { CategoryChips } from '@/components/listing/CategoryChips';
 import {
   FeedFilterSheet,
   NO_FILTERS,
   activeFilterCount,
   type AppliedFilters,
 } from '@/components/listing/FeedFilterSheet';
-import { CARD_GAP, CARD_HEIGHT, ListingCard } from '@/components/listing/ListingCard';
+import { ListingCardCompact } from '@/components/listing/ListingCardCompact';
 import { ListingSkeleton } from '@/components/listing/ListingSkeleton';
 import { useBlocksVersion } from '@/hooks/useBlocksVersion';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
@@ -20,10 +21,11 @@ import { useListingFeed } from '@/hooks/useListingFeed';
 import { useReferenceData } from '@/hooks/useReferenceData';
 import type { ListingListItem } from '@/lib/listings';
 import { MAX_SEARCH_LENGTH } from '@/lib/escapeLike';
-import { colors, fontSize, radius, spacing } from '@/theme';
+import { colors, fontSize, radius, spacing, typeScale } from '@/theme';
 
 const ALL = 0;
 const SEARCH_DEBOUNCE_MS = 400;
+const CARD_GAP = spacing.sm + 4;
 
 export default function HomeScreen() {
   const router = useRouter();
@@ -77,7 +79,7 @@ export default function HomeScreen() {
   );
 
   const renderItem = useCallback(
-    ({ item }: { item: ListingListItem }) => <ListingCard item={item} onPress={open} />,
+    ({ item }: { item: ListingListItem }) => <ListingCardCompact item={item} onPress={open} />,
     [open],
   );
 
@@ -88,10 +90,25 @@ export default function HomeScreen() {
   return (
     <View style={styles.root}>
       <View style={[styles.header, { paddingTop: insets.top + spacing.sm }]}>
-        <Text style={styles.brand}>MERA</Text>
+        <View style={styles.topRow}>
+          <BrandLogo tone="onLight" size="sm" layout="inline" />
+          <Pressable
+            // typedRoutes tipleri dev server ile üretilir; yeni rotalar ilk başlatmaya kadar tipte yoktur.
+            onPress={() => router.push('/favorites' as Href)}
+            hitSlop={8}
+            style={styles.heartButton}
+            accessibilityRole="button"
+            accessibilityLabel="Favorilerim">
+            <Ionicons name="heart-outline" size={26} color={colors.ink} />
+          </Pressable>
+        </View>
+        <View style={styles.welcome}>
+          <Text style={styles.welcomeTitle}>Hoş geldin 👋</Text>
+          <Text style={styles.welcomeSub}>Aradığın hayvanı kolayca bul</Text>
+        </View>
         <View style={styles.searchRow}>
           <View style={styles.searchBox}>
-            <Ionicons name="search" size={18} color={colors.textMuted} />
+            <Ionicons name="search" size={18} color={colors.inkMuted} />
             <TextInput
               style={styles.searchInput}
               value={searchText}
@@ -122,7 +139,7 @@ export default function HomeScreen() {
             style={styles.filterButton}
             accessibilityRole="button"
             accessibilityLabel={filterCount > 0 ? `Filtreler, ${filterCount} aktif` : 'Filtreler'}>
-            <Ionicons name="options-outline" size={22} color={colors.text} />
+            <Ionicons name="options-outline" size={22} color={colors.ink} />
             {filterCount > 0 ? (
               <View style={styles.badge}>
                 <Text style={styles.badgeText}>{filterCount}</Text>
@@ -131,13 +148,13 @@ export default function HomeScreen() {
           </Pressable>
         </View>
         <View style={styles.chips}>
-          <ChipGroup
+          <CategoryChips
             options={[
               { value: ALL, label: 'Tümü' },
               ...categories.map((c) => ({ value: c.id, label: c.name })),
             ]}
             selected={category}
-            onSelect={(v) => setCategory(v ?? ALL)}
+            onSelect={setCategory}
           />
         </View>
       </View>
@@ -146,7 +163,7 @@ export default function HomeScreen() {
         <View style={styles.list}>
           {[0, 1, 2, 3, 4].map((i) => (
             <View key={i} style={{ marginBottom: CARD_GAP }}>
-              <ListingSkeleton />
+              <ListingSkeleton compact />
             </View>
           ))}
         </View>
@@ -174,11 +191,13 @@ export default function HomeScreen() {
           keyExtractor={(i) => i.id}
           renderItem={renderItem}
           contentContainerStyle={styles.list}
-          getItemLayout={(_, index) => ({
-            length: CARD_HEIGHT + CARD_GAP,
-            offset: (CARD_HEIGHT + CARD_GAP) * index,
-            index,
-          })}
+          // Kart yüksekliği içeriğe göre değişir ("Pazarlık payı var" çipi ayrı satırda): getItemLayout kullanılmaz.
+          ListHeaderComponent={
+            <View style={styles.listHeading}>
+              <Text style={styles.listTitle}>İlanlar</Text>
+              <Text style={styles.listSub}>{applied.city ?? 'Tüm iller'}</Text>
+            </View>
+          }
           ItemSeparatorComponent={() => <View style={{ height: CARD_GAP }} />}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
@@ -223,11 +242,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     paddingBottom: spacing.sm,
     gap: spacing.sm,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.border,
     backgroundColor: colors.background,
   },
-  brand: { fontSize: fontSize.xl, fontWeight: '800', letterSpacing: 4, color: colors.primary },
+  topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44 },
+  heartButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  welcome: { gap: 2 },
+  welcomeTitle: { fontSize: typeScale.heading, lineHeight: 30, fontWeight: '800', color: colors.ink },
+  welcomeSub: { fontSize: typeScale.body, color: colors.inkMuted },
   searchRow: { flexDirection: 'row', gap: spacing.sm, alignItems: 'center' },
   searchBox: {
     flex: 1,
@@ -237,20 +258,20 @@ const styles = StyleSheet.create({
     minHeight: 44,
     paddingHorizontal: spacing.sm + 4,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: colors.line,
     borderRadius: radius.md,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.card,
   },
-  searchInput: { flex: 1, fontSize: fontSize.md, color: colors.text, paddingVertical: spacing.sm },
+  searchInput: { flex: 1, fontSize: fontSize.md, color: colors.ink, paddingVertical: spacing.sm },
   filterButton: {
     width: 44,
     height: 44,
     borderRadius: radius.md,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: colors.line,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.white,
+    backgroundColor: colors.card,
   },
   badge: {
     position: 'absolute',
@@ -265,7 +286,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   badgeText: { fontSize: 11, fontWeight: '700', color: colors.white },
-  chips: {},
+  // Çipler ekran kenarına kadar kaydırılsın diye başlığın yatay dolgusu kadar taşar.
+  chips: { marginHorizontal: -spacing.md },
+  listHeading: { paddingTop: spacing.sm, paddingBottom: spacing.sm + 4, gap: 2 },
+  listTitle: { fontSize: typeScale.title, fontWeight: '800', color: colors.ink },
+  listSub: { fontSize: typeScale.caption, color: colors.inkMuted },
   list: { padding: spacing.md, paddingBottom: spacing.xl },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.lg, gap: spacing.sm },
   emptyTitle: { fontSize: fontSize.lg, fontWeight: '700', color: colors.text },

@@ -3,7 +3,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { FlatList, StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '@/components/Button';
-import { CARD_GAP, ListingCard } from '@/components/listing/ListingCard';
+import { CARD_GAP } from '@/components/listing/ListingCard';
+import { ListingCardCompact } from '@/components/listing/ListingCardCompact';
 import { ListingSkeleton } from '@/components/listing/ListingSkeleton';
 import { FAVORITES_LIMIT, fetchFavorites } from '@/lib/favorites';
 import type { ListingListItem } from '@/lib/listings';
@@ -76,7 +77,7 @@ export default function FavoritesScreen() {
       <View style={styles.list}>
         {[0, 1, 2, 3].map((i) => (
           <View key={i} style={{ marginBottom: CARD_GAP }}>
-            <ListingSkeleton />
+            <ListingSkeleton compact />
           </View>
         ))}
       </View>
@@ -107,7 +108,7 @@ export default function FavoritesScreen() {
       style={styles.flex}
       data={state.items}
       keyExtractor={(i) => i.id}
-      renderItem={({ item }) => <ListingCard item={item} onPress={open} />}
+      renderItem={({ item }) => <ListingCardCompact item={item} onPress={open} />}
       contentContainerStyle={styles.list}
       ItemSeparatorComponent={() => <View style={{ height: CARD_GAP }} />}
       refreshing={refreshing}

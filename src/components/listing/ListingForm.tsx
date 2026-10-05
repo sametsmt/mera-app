@@ -419,6 +419,6 @@ const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.lg, backgroundColor: colors.background },
   errorText: { fontSize: fontSize.md, color: colors.danger, textAlign: 'center' },
   retry: { alignSelf: 'stretch', marginTop: spacing.md },
-  muted: { fontSize: fontSize.md, color: colors.textMuted },
+  muted: { fontSize: fontSize.md, color: colors.inkMuted },
   submit: { marginTop: spacing.md },
 });

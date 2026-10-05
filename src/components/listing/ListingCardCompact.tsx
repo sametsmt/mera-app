@@ -11,6 +11,10 @@ import { colors, radius, spacing, typeScale } from '@/theme';
 
 const PADDING = spacing.sm + 4;
 const THUMB = 96;
+const HEART_SIZE = 22;
+const HEART_BOX = 44;
+// Kutu içinde ortalı simgenin sağ kenarı = kart kenarından PADDING.
+const HEART_INSET = PADDING - (HEART_BOX - HEART_SIZE) / 2;
 
 type Props = { item: ListingListItem; onPress: (id: string) => void };
 
@@ -36,7 +40,7 @@ function ListingCardCompactBase({ item, onPress }: Props) {
       )}
 
       <View style={styles.body}>
-        <Text style={styles.title} numberOfLines={1}>
+        <Text style={[styles.title, styles.titleSpace]} numberOfLines={1}>
           {item.title}
         </Text>
         {meta ? (
@@ -44,29 +48,31 @@ function ListingCardCompactBase({ item, onPress }: Props) {
             {meta}
           </Text>
         ) : null}
-        <Text style={styles.price} numberOfLines={1}>
-          {formatPrice(item.price)}
-        </Text>
+        {/* Fiyat solda, zaman sağda: uzun fiyat kısalır, zaman asla kesilmez. */}
+        <View style={styles.priceRow}>
+          <Text style={styles.price} numberOfLines={1}>
+            {formatPrice(item.price)}
+          </Text>
+          <Text style={[styles.meta, styles.time]} numberOfLines={1}>
+            {relativeTime(item.created_at)}
+          </Text>
+        </View>
         {item.price_negotiable ? (
           <View style={styles.chip}>
             <Text style={styles.chipText}>Pazarlık payı var</Text>
           </View>
         ) : null}
-        <View style={styles.footerRow}>
-          <View style={styles.location}>
-            <Ionicons name="location-outline" size={14} color={colors.inkMuted} />
-            <Text style={styles.meta} numberOfLines={1}>
-              {item.city} / {item.district}
-            </Text>
-          </View>
-          <Text style={[styles.meta, styles.time]} numberOfLines={1}>
-            {relativeTime(item.created_at)}
+        {/* Konum kendi satırında, gövdenin tam genişliğinde. */}
+        <View style={styles.location}>
+          <Ionicons name="location-outline" size={14} color={colors.inkMuted} />
+          <Text style={[styles.meta, styles.locationText]} numberOfLines={1}>
+            {item.city} / {item.district}
           </Text>
         </View>
       </View>
 
       {/* Kartın sağ üstünde; kendi ilanında FavoriteButton zaten görünmez. */}
-      <FavoriteButton listingId={item.id} sellerId={item.seller_id} size={22} style={styles.heart} />
+      <FavoriteButton listingId={item.id} sellerId={item.seller_id} size={HEART_SIZE} style={styles.heart} />
     </Pressable>
   );
 }
@@ -90,8 +96,10 @@ const styles = StyleSheet.create({
   },
   thumb: { width: THUMB, height: THUMB, borderRadius: radius.md, backgroundColor: colors.surface },
   // Sağ üstteki kalbe yer bırakmak için sağ boşluk.
-  body: { flex: 1, minWidth: 0, gap: 2, paddingRight: spacing.lg + 4 },
+  body: { flex: 1, minWidth: 0, gap: 2 },
   title: { fontSize: typeScale.body, lineHeight: 21, fontWeight: '600', color: colors.ink },
+  // Sağ üstteki kalbe yalnızca başlık satırında yer bırakılır; diğer satırlar tam genişliği kullanır.
+  titleSpace: { marginRight: HEART_BOX - HEART_INSET - PADDING + spacing.xs },
   meta: { fontSize: typeScale.caption, lineHeight: 18, color: colors.inkMuted },
   price: { fontSize: typeScale.title, lineHeight: 24, fontWeight: '800', color: colors.primary },
   chip: {
@@ -102,9 +110,11 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(226, 167, 46, 0.18)',
   },
   chipText: { fontSize: 12, lineHeight: 16, fontWeight: '600', color: '#8A6410' },
-  // Konum ve zaman aynı satırda; çip ve fiyat ayrı satırlarda olduğundan üst üste binmez.
-  footerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm, marginTop: 2 },
-  location: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 2 },
+  priceRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
+  location: { flexDirection: 'row', alignItems: 'center', gap: 2 },
+  locationText: { flex: 1, minWidth: 0 },
   time: { flexShrink: 0 },
-  heart: { position: 'absolute', top: PADDING - 2, right: PADDING - 2, width: 32, height: 32 },
+  // 44 px'lik dokunma alanı kartın içinde kalır (kart sınırı dışına taşan hitSlop'a güvenilmez). Simge ortalı: sağ kenarı
+  // kart kenarından PADDING (zaman metniyle aynı iç boşluk) kadar içeride bitsin diye kutu sağdan HEART_INSET kadar kayar.
+  heart: { position: 'absolute', top: 0, right: HEART_INSET, width: HEART_BOX, height: HEART_BOX },
 });

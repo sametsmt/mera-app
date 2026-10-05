@@ -24,19 +24,19 @@ function RootNavigator() {
         <Stack.Screen name="(tabs)" />
         <Stack.Screen
           name="listing/[id]"
-          options={{ headerShown: true, title: 'İlan Detayı', headerBackTitle: 'Geri', headerShadowVisible: false }}
+          options={{ headerShown: true, title: 'İlan Detayı', headerShadowVisible: false }}
         />
         <Stack.Screen
           name="listing/edit/[id]"
-          options={{ headerShown: true, title: 'İlanı Düzenle', headerBackTitle: 'Geri', headerShadowVisible: false }}
+          options={{ headerShown: true, title: 'İlanı Düzenle', headerShadowVisible: false }}
         />
         <Stack.Screen
           name="favorites"
-          options={{ headerShown: true, title: 'Favorilerim', headerBackTitle: 'Geri', headerShadowVisible: false }}
+          options={{ headerShown: true, title: 'Favorilerim', headerShadowVisible: false }}
         />
         <Stack.Screen
           name="my-listings"
-          options={{ headerShown: true, title: 'İlanlarım', headerBackTitle: 'Geri', headerShadowVisible: false }}
+          options={{ headerShown: true, title: 'İlanlarım', headerShadowVisible: false }}
         />
       </Stack.Protected>
       <Stack.Protected guard={!session}>

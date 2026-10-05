@@ -21,6 +21,7 @@ MERA: Türkiye'de büyükbaş / küçükbaş / kanatlı hayvan alım-satım mobi
 | 4A-1 Şikayet ve kullanıcı engelleme | 0006 Supabase'de uygulandı ve doğrulandı (Samet bildirdi); arayüzün denendiği bildirilmedi | `0006_reports_blocks.sql`: `reports`, `blocks`, `listings` üzerinde restrictive select politikası. Detayda "Şikayet et" / "Satıcıyı engelle", Profil > Engellediklerim. Arayüz ekranları (şikayet sayfası, engelle, Engellediklerim) için doğrulama bildirilmedi |
 | 4A-2 Hesap silme | 0007 Supabase'de uygulandı ve doğrulandı; hesap silme akışı simülatörde elle denendi (Samet bildirdi) | `0007_delete_account.sql`: `delete_my_account()`; `src/lib/account.ts`; Profil > Hesabı sil, `app/delete-account.tsx`. Apple token iptali eksik (mağaza öncesi) |
 | 4A-3 Kullanım Koşulları, Gizlilik Politikası, iletişim | Kod yazıldı; **UI denenmedi** | `app/legal/terms.tsx`, `app/legal/privacy.tsx`, yapılandırma `src/constants/legal.ts` (**yer tutucular dolu değil**), metinler `src/constants/legalTexts.ts`. Giriş ekranından ve Profil > Yasal ve destek'ten açılır. Hukuki inceleme yapılmadı. Bkz. "Mağaza gönderim kontrol listesi" |
+| UI Giriş akışı (dal `stage-ui-giris`) | Kod yazıldı; **UI denenmedi** | Üç tanıtım slaydı (yalnızca ilk açılışta) + yenilenen hoş geldin/giriş ekranı. Yalnızca görünüm; giriş mantığı değişmedi. Referans: `docs/design/giris-akisi.png` (5 ekranlı Stitch çıktısı). Fotoğraflar ve nihai logo geçici (açık maddeler aşağıda) |
 | 4 (kalan) Mesajlaşma, SMS doğrulama | Yok | Mesajlar sekmesi `ComingSoon`, "Mesaj Gönder" butonu pasif |
 | 5 Admin paneli, AI ön moderasyon | Yok | `pending`/`rejected` status DB'de hazır, kullanan kod yok |
 
@@ -69,6 +70,7 @@ app/                      Expo Router rotaları
   favorites.tsx           Favorilerim
   blocked-users.tsx       Engellediklerim
   delete-account.tsx      Hesabı sil
+  (auth)/login.tsx        Giriş kapısı: tanıtım (ilk açılış) ya da hoş geldin
   legal/terms.tsx         Kullanım Koşulları (oturum açıkken ve kapalıyken erişilir)
   legal/privacy.tsx       Gizlilik Politikası (aynı)
 src/
@@ -193,6 +195,16 @@ Ekranlar: `listing/[id].tsx` (butonlar `OwnerActions`), `listing/edit/[id].tsx`.
 - **Bize ulaşın (`src/lib/support.ts`):** `SUPPORT_EMAIL` yer tutucuyken "İletişim adresi henüz tanımlı değil." uyarısı; doluysa doğrudan `mailto:` açılır (`canOpenURL` kullanılmaz: iOS'ta native izin ister), açılamazsa adresi gösteren uyarı.
 - **Metin içeriği koddan ve şemadan çıkarıldı** (veri türleri, görünürlük, cihaz depolaması, hizmet sağlayıcılar, saklama/silme). Doğrulanamayan olgular metne yazılmadı (bkz. kontrol listesi). Metin yeni veri türü, hizmet sağlayıcı ya da SDK eklendiğinde güncellenmelidir.
 
+### Giriş akışı (UI, kod yazıldı; UI denenmedi)
+
+- **Yapı:** `app/(auth)/login.tsx` tek rota ve giriş kapısıdır: tanıtım bayrağı yoksa `OnboardingPager`, varsa `WelcomeScreen` gösterir. Ayrı rota, `Redirect` ya da ikinci `Stack.Protected` yok. `(auth)` grubu zaten yalnızca oturumsuz kullanıcıya açık; oturumu olan kullanıcı tanıtımı ve hoş geldin ekranını hiç görmez. Çıkış yapınca doğrudan hoş geldin ekranı gelir (bayrak kayıtlı).
+- **Bayrak (`src/providers/OnboardingProvider.tsx`):** `AsyncStorage` anahtarı `mera.onboarding.seen.v1` (değer `1`). Tanıtım bitince ya da "Atla"ya basılınca yazılır. Okuma en fazla ~1,5 sn bekler; aşılırsa ya da okuma hata verirse "görüldü" kabul edilir; yazma hatası yok sayılır. `app/_layout.tsx`'te oturum yoksa splash bayrak okunana kadar (en fazla ~1,5 sn) açık kalır, oturum varsa beklenmez. `AuthProvider` sırası ve başlık seçenekleri değişmedi.
+- **Slayt kaydırma (`OnboardingPager`):** yatay `ScrollView` + `pagingEnabled`, `scrollEventThrottle={16}`, genişlik değişince mevcut slayta yeniden hizalama; paket yok. Sabit kontroller: "Atla" (44 px, hitSlop, Türkçe etiket), 3 nokta, yuvarlak ok düğmesi. Slayt 1'de "01 / 03" sayacı (referansta yalnızca orada). Durum çubuğu: slayt 1 ve 2 koyu içerik, slayt 3 açık içerik, hoş geldin koyu içerik.
+- **Slayt 3:** "Ara" ve "WhatsApp" yalnızca süstür: `Pressable`/`onPress` yok, dokunmaya ve erişilebilirliğe kapalı.
+- **Hoş geldin (`WelcomeScreen`):** giriş mantığı (`run`, `busy`, `error`, Google düğmesi, yerel Apple düğmesi yalnızca iOS, `socialAuthSupported`) eski `login.tsx`'ten birebir taşındı. Yasal metin ve iki bağlantı korundu (çalıştıkları koddan çıkarım, denenmedi).
+- **Uygulanmayanlar (referansta var):** e-posta ile devam et, "veya" ayırıcısı, "Hesabın yok mu? Kayıt ol", "Giriş yapmadan keşfet", konum ekranı, slayt 2'deki 4 adımlı sihirbaz görseli.
+- **Geçici öğeler:** fotoğraflar yerine düz zemin ve emoji (`src/constants/onboardingImages.ts`, "GEÇİCİ: gerçek görselle değişecek"); logo mevcut sarı M karosu + MERA yazısı (`BrandLogo`, tek yerden değişir; referanstaki yaprak simgesi eklenmedi); başlık vurgu renkleri (`limeOnDark #C5E063`, `headlineOnLight #1B5E20`) referanstan gözle **tahmin**, `src/theme/index.ts`'te tek yerde.
+
 ## 8. Feed ve sayfalama
 
 - `fetchListings(FeedFilters & {page})`: `status = active` ve `expires_at > now` (RLS'e ek olarak istemcide de süzülür); `created_at desc, id desc`; `range(page*12, +11)`; her ilan için `listing_images` embed'i `position` sırasıyla `limit(1)` (yalnız kapak). İsteğe bağlı filtreler: kategori, il (`eq city`), fiyat alt/üst (`gte`/`lte`; boş ya da 0 = sınır yok), başlık araması. `hasMore = dönen == PAGE_SIZE (12)`.
@@ -208,6 +220,7 @@ Ekranlar: `listing/[id].tsx` (butonlar `OwnerActions`), `listing/edit/[id].tsx`.
 ## 9. Bilinen eksikler
 
 - **Mağazaya göndermeden önce (açık):** hesap silinirken Apple (Sign in with Apple) token iptali yok; Apple Developer hesabı olmadığı için test edilemiyor. Kullanım Koşulları ve Gizlilik Politikası için bkz. "Mağaza gönderim kontrol listesi".
+- **Giriş akışı açık maddeler:** (1) gerçek ve lisanslı fotoğraflar (referanstaki fotoğraflar mockup, telif belirsiz; kullanılmadı); (2) nihai logo; (3) misafir erişimi: referansta "Giriş yapmadan keşfet" var ama uygulamada anonim ilan okuma yok (`anon` hiçbir şeye erişemez), ayrı bir aşamada ele alınacak ve mağaza kuralı doğrulanmadı; (4) referansın konum ekranı ve "e-posta ile devam et / kayıt ol" akışları sonraki aşamalar; (5) başlık vurgu renklerinin referansla karşılaştırılması.
 - Şikayetleri okuyacak/işleyecek admin arayüzü yok (Aşama 5); şikayetler yalnız `service_role` ile okunur. Engel tek yönlüdür. Favorilerim en yeni 100 favoriyi gösterir, sayfalama yok. Arama yalnızca başlıkta; ilçe, ırk, hayvan sınıfı filtresi yok. Mesajlaşma, SMS telefon doğrulama, şikayet/engelle, hesap silme yok. Admin/moderasyon yok.
 - Kullanım Koşulları ve Gizlilik Politikası ekranları var (4A-3) ama yer tutucular dolu değil ve hukuki inceleme yapılmadı; uygulama içinden bir kullanıcının "hesap kapatma / ilan kaldırma" yönetimi (hakkın beyanı) için arayüz yok.
 - Test altyapısı yok (birim/e2e). 2D UI ve 3A elle denendi (Samet, sözlü bildirim); RLS testleri elle (SQL: `README_MIGRATIONS.md`).

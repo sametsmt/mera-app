@@ -10,6 +10,16 @@ export const colors = {
   danger: '#C62828',
   white: '#FFFFFF',
   black: '#000000',
+  // Giriş akışı (tanıtım ve hoş geldin) renkleri. Mevcut ekranlar kullanmaz.
+  warmWhite: '#FAF8F3',
+  mustard: '#E2A72E',
+  forestDeep: '#12301A',
+  scrim: 'rgba(10, 25, 12, 0.28)',
+  skyPlaceholder: '#E9EFE2',
+  softGreen: '#D5E8CE',
+  // TAHMİN: referans görselden gözle alınmış değerler; piksel örneklemesi yapılmadı. Değiştirmek için tek yer burası.
+  limeOnDark: '#C5E063', // koyu zeminde başlık vurgusu
+  headlineOnLight: '#1B5E20', // açık zeminde başlık vurgusu
 } as const;
 
 export const spacing = {

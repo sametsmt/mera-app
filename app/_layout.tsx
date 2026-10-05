@@ -5,18 +5,22 @@ import { useEffect } from 'react';
 
 import { AuthProvider, useAuth } from '@/providers/AuthProvider';
 import { FavoritesProvider } from '@/providers/FavoritesProvider';
+import { OnboardingProvider, useOnboarding } from '@/providers/OnboardingProvider';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
 function RootNavigator() {
   const { session, loading } = useAuth();
+  const { ready: onboardingReady } = useOnboarding();
+  // Oturumsuz kullanıcıda tanıtım bayrağı okunana kadar (en fazla ~1,5 sn) splash açık kalır; oturum varsa beklenmez.
+  const waiting = loading || (!session && !onboardingReady);
 
   useEffect(() => {
-    if (!loading) SplashScreen.hideAsync().catch(() => {});
-  }, [loading]);
+    if (!waiting) SplashScreen.hideAsync().catch(() => {});
+  }, [waiting]);
 
-  // Oturum kontrolü bitene kadar splash açık kalır; hiçbir ekran render edilmez.
-  if (loading) return null;
+  // Oturum kontrolü (ve gerekirse bayrak okuması) bitene kadar splash açık kalır; hiçbir ekran render edilmez.
+  if (waiting) return null;
 
   return (
     <Stack screenOptions={{ headerShown: false }}>
@@ -68,7 +72,9 @@ export default function RootLayout() {
     <AuthProvider>
       <StatusBar style="dark" />
       <FavoritesProvider>
-        <RootNavigator />
+        <OnboardingProvider>
+          <RootNavigator />
+        </OnboardingProvider>
       </FavoritesProvider>
     </AuthProvider>
   );

@@ -8,7 +8,7 @@ import { ContactActions } from '@/components/listing/ContactActions';
 import { FavoriteButton } from '@/components/listing/FavoriteButton';
 import { InfoRows } from '@/components/listing/InfoRows';
 import { ModerationActions } from '@/components/listing/ModerationActions';
-import { OwnerActions } from '@/components/listing/OwnerActions';
+import { OwnerActions, OwnerStatusInfo } from '@/components/listing/OwnerActions';
 import { PhotoGallery } from '@/components/listing/PhotoGallery';
 import { SellerCard } from '@/components/listing/SellerCard';
 import { GENDER_LABELS, ageText, formatDate, formatPrice } from '@/lib/format';
@@ -23,7 +23,7 @@ import {
   type ListingDetail,
 } from '@/lib/listings';
 import { useAuth } from '@/providers/AuthProvider';
-import { colors, fontSize, spacing } from '@/theme';
+import { colors, fontSize, radius, spacing, typeScale } from '@/theme';
 
 type State =
   | { kind: 'loading' }
@@ -147,14 +147,20 @@ export default function ListingDetailScreen() {
         <PhotoGallery urls={urls} categorySlug={l.categories?.slug} />
 
         <View style={styles.content}>
-          <Text style={styles.title}>{l.title}</Text>
-          <View style={styles.priceRow}>
-            <Text style={styles.price}>{formatPrice(l.price)}</Text>
-            {l.price_negotiable ? (
-              <View style={styles.tag}>
-                <Text style={styles.tagText}>Pazarlık payı var</Text>
-              </View>
-            ) : null}
+          {isOwn ? <OwnerStatusInfo listing={l} /> : null}
+
+          <View style={styles.titleBlock}>
+            <View style={styles.priceRow}>
+              <Text style={styles.price} numberOfLines={1}>
+                {formatPrice(l.price)}
+              </Text>
+              {l.price_negotiable ? (
+                <View style={styles.tag}>
+                  <Text style={styles.tagText}>Pazarlık payı var</Text>
+                </View>
+              ) : null}
+            </View>
+            <Text style={styles.title}>{l.title}</Text>
           </View>
 
           <InfoRows
@@ -178,15 +184,11 @@ export default function ListingDetailScreen() {
             </View>
           ) : null}
 
-          <View style={styles.block}>
-            <Text style={styles.sectionTitle}>Satıcı</Text>
-            <SellerCard seller={l.profiles} />
-          </View>
-
           {isOwn ? (
             <OwnerActions
               listing={l}
               busy={busy}
+              hideStatus
               onEdit={() => router.push({ pathname: '/listing/edit/[id]', params: { id: l.id } })}
               onRenew={() => run(async () => void (await renewListing(l.id)), load)}
               onMarkSold={() => run(() => setListingStatus(l.id, 'sold'), load)}
@@ -195,7 +197,11 @@ export default function ListingDetailScreen() {
             />
           ) : (
             <>
-              <ContactActions phone={l.contact_phone} isOwn={false} />
+              <View style={styles.sellerCard}>
+                <Text style={styles.sectionTitle}>Satıcı</Text>
+                <SellerCard seller={l.profiles} />
+                <ContactActions phone={l.contact_phone} isOwn={false} />
+              </View>
               <ModerationActions
                 listingId={l.id}
                 sellerId={l.seller_id}
@@ -223,14 +229,30 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     backgroundColor: colors.background,
   },
-  title: { fontSize: fontSize.lg, fontWeight: '700', color: colors.text },
-  priceRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.sm },
-  price: { fontSize: fontSize.xl, fontWeight: '800', color: colors.primary },
-  tag: { backgroundColor: colors.surface, borderRadius: 999, paddingHorizontal: spacing.sm + 2, paddingVertical: 4 },
-  tagText: { fontSize: fontSize.sm, fontWeight: '600', color: colors.accent },
+  titleBlock: { gap: spacing.xs },
+  title: { fontSize: fontSize.lg, fontWeight: '700', color: colors.ink },
+  priceRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
+  // Fiyat gerekirse kısalır, çip sağda kalır.
+  price: { flexShrink: 1, fontSize: fontSize.xl, fontWeight: '800', color: colors.primary },
+  tag: {
+    flexShrink: 0,
+    backgroundColor: 'rgba(226, 167, 46, 0.18)',
+    borderRadius: radius.full,
+    paddingHorizontal: spacing.sm + 2,
+    paddingVertical: 4,
+  },
+  tagText: { fontSize: fontSize.sm, fontWeight: '600', color: '#8A6410' },
   block: { gap: spacing.sm },
-  sectionTitle: { fontSize: fontSize.md, fontWeight: '700', color: colors.text },
-  description: { fontSize: fontSize.md, lineHeight: 22, color: colors.text },
+  sectionTitle: { fontSize: typeScale.title, fontWeight: '700', color: colors.ink },
+  description: { fontSize: fontSize.md, lineHeight: 22, color: colors.ink },
+  sellerCard: {
+    gap: spacing.md,
+    padding: spacing.md,
+    backgroundColor: colors.card,
+    borderRadius: radius.lg,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.line,
+  },
   missingTitle: { fontSize: fontSize.lg, fontWeight: '700', color: colors.text, textAlign: 'center' },
   muted: { fontSize: fontSize.md, color: colors.textMuted, textAlign: 'center' },
   errorText: { fontSize: fontSize.md, color: colors.danger, textAlign: 'center' },

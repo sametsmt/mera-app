@@ -3,7 +3,8 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, type ViewStyle } from '
 
 import { colors, fontSize, radius, spacing } from '@/theme';
 
-type Variant = 'primary' | 'outline' | 'dark' | 'danger';
+// outlinePrimary: beyaz zemin, yeşil kenarlık ve metin. muted: gri dolu (pasif görünümlü, ör. "Mesaj Gönder").
+type Variant = 'primary' | 'outline' | 'dark' | 'danger' | 'outlinePrimary' | 'muted';
 
 type Props = {
   title: string;
@@ -20,6 +21,8 @@ const palette: Record<Variant, { bg: string; fg: string; border: string }> = {
   dark: { bg: colors.black, fg: colors.white, border: colors.black },
   outline: { bg: colors.white, fg: colors.text, border: colors.border },
   danger: { bg: colors.white, fg: colors.danger, border: colors.danger },
+  outlinePrimary: { bg: colors.white, fg: colors.primary, border: colors.primary },
+  muted: { bg: colors.line, fg: colors.inkMuted, border: colors.line },
 };
 
 export function Button({ title, onPress, variant = 'primary', icon, loading, disabled, style }: Props) {
@@ -35,7 +38,8 @@ export function Button({ title, onPress, variant = 'primary', icon, loading, dis
         styles.base,
         { backgroundColor: p.bg, borderColor: p.border },
         pressed && { opacity: 0.85 },
-        inactive && { opacity: 0.55 },
+        // muted zaten soluk bir görünümdür; ayrıca saydamlaştırılmaz.
+        inactive && variant !== 'muted' && { opacity: 0.55 },
         style,
       ]}>
       {loading ? (

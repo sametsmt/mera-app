@@ -71,7 +71,7 @@ export function ModerationActions({ listingId, sellerId, sellerName, onBlocked }
       <Button
         title="Şikayet et"
         icon="flag-outline"
-        variant="outline"
+        variant="outlinePrimary"
         onPress={() => setReportOpen(true)}
         disabled={blocking}
         style={styles.flex}

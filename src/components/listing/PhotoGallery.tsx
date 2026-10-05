@@ -13,18 +13,32 @@ import {
 
 import { CoverPlaceholder } from '@/components/listing/CoverPlaceholder';
 import { PhotoViewerModal } from '@/components/listing/PhotoViewerModal';
-import { spacing } from '@/theme';
+import { colors, radius, spacing } from '@/theme';
 
 type Props = { urls: string[]; categorySlug?: string | null };
 
 export function PhotoGallery({ urls, categorySlug }: Props) {
-  const { width } = useWindowDimensions();
+  const { width: screenWidth } = useWindowDimensions();
+  // Kenarlardan boşluklu, yuvarlak köşeli (inset) galeri.
+  const width = screenWidth - spacing.md * 2;
   const height = Math.round(width * 0.75);
+  const frame = {
+    width,
+    height,
+    marginHorizontal: spacing.md,
+    marginTop: spacing.sm,
+    borderRadius: radius.lg,
+    overflow: 'hidden',
+  } as const;
   const [index, setIndex] = useState(0);
   const [viewerOpen, setViewerOpen] = useState(false);
 
   if (urls.length === 0) {
-    return <CoverPlaceholder slug={categorySlug} size={72} style={{ width, height }} />;
+    return (
+      <View style={frame}>
+        <CoverPlaceholder slug={categorySlug} size={72} style={{ width, height }} />
+      </View>
+    );
   }
 
   function onScrollEnd(e: NativeSyntheticEvent<NativeScrollEvent>) {
@@ -32,7 +46,7 @@ export function PhotoGallery({ urls, categorySlug }: Props) {
   }
 
   return (
-    <View style={{ width, height }}>
+    <View style={frame}>
       <FlatList
         data={urls}
         keyExtractor={(u) => u}
@@ -76,9 +90,9 @@ const styles = StyleSheet.create({
     right: spacing.md,
     bottom: spacing.md,
     backgroundColor: 'rgba(0,0,0,0.6)',
-    borderRadius: 12,
+    borderRadius: radius.md,
     paddingHorizontal: spacing.sm + 2,
     paddingVertical: 4,
   },
-  badgeText: { color: '#FFFFFF', fontSize: 13, fontWeight: '600' },
+  badgeText: { color: colors.white, fontSize: 13, fontWeight: '600' },
 });

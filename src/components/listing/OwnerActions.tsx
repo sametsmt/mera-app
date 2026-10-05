@@ -9,6 +9,8 @@ import type { ListingStatus } from '@/types/database';
 type Props = {
   listing: { status: ListingStatus; expires_at: string };
   busy: boolean;
+  // Durum satırı başka yerde (fotoğrafın altında) gösteriliyorsa true.
+  hideStatus?: boolean;
   onEdit: () => void;
   onRenew: () => void;
   onMarkSold: () => void;
@@ -24,38 +26,60 @@ const NOTES: Partial<Record<ReturnType<typeof displayStatus>, string>> = {
   sold: 'Bu ilanı satıldı olarak işaretlediniz; başkaları göremez.',
 };
 
-// Sahibine görünen durum ve işlemler. Hangi işlemin açık olduğu DB kurallarını (0004) yansıtır.
-export function OwnerActions({ listing, busy, onEdit, onRenew, onMarkSold, onReactivate, onDelete }: Props) {
+// Sahibine görünen durum çipi, kalan süre ve duruma göre not.
+export function OwnerStatusInfo({ listing }: { listing: { status: ListingStatus; expires_at: string } }) {
   const status = displayStatus(listing);
   const remaining = remainingText(listing);
+  return (
+    <View style={styles.statusBox}>
+      <View style={styles.statusRow}>
+        <StatusBadge status={status} solid />
+        {remaining ? <Text style={styles.remaining}>{remaining}</Text> : null}
+      </View>
+      {NOTES[status] ? <Text style={styles.note}>{NOTES[status]}</Text> : null}
+    </View>
+  );
+}
+
+// Sahibine görünen işlemler. Hangi işlemin açık olduğu DB kurallarını (0004) yansıtır.
+export function OwnerActions({
+  listing,
+  busy,
+  hideStatus,
+  onEdit,
+  onRenew,
+  onMarkSold,
+  onReactivate,
+  onDelete,
+}: Props) {
   const isActive = listing.status === 'active'; // süresi dolmuş dahil
 
   return (
     <View style={styles.box}>
-      <View style={styles.statusRow}>
-        <StatusBadge status={status} />
-        {remaining ? <Text style={styles.remaining}>{remaining}</Text> : null}
-      </View>
-      {NOTES[status] ? <Text style={styles.note}>{NOTES[status]}</Text> : null}
+      {hideStatus ? null : <OwnerStatusInfo listing={listing} />}
 
-      {isActive ? <Button title="Düzenle" icon="create-outline" onPress={onEdit} disabled={busy} /> : null}
-      {canRenew(listing) ? (
-        <Button title="Yenile" icon="refresh" variant="outline" onPress={onRenew} disabled={busy} />
-      ) : null}
+      {isActive ? <Button title="Düzenle" onPress={onEdit} disabled={busy} /> : null}
       {isActive ? (
-        <Button title="Satıldı olarak işaretle" icon="checkmark-circle-outline" variant="outline" onPress={onMarkSold} disabled={busy} />
+        <Button title="Satıldı olarak işaretle" variant="outlinePrimary" onPress={onMarkSold} disabled={busy} />
       ) : null}
-      {listing.status === 'sold' ? (
-        <Button title="Yayına geri al" icon="arrow-undo-outline" onPress={onReactivate} disabled={busy} />
+      {canRenew(listing) ? (
+        <Button title="Yenile" variant="outlinePrimary" onPress={onRenew} disabled={busy} />
       ) : null}
-      <Button title="İlanı Sil" icon="trash-outline" variant="danger" onPress={onDelete} disabled={busy} />
+      {/* İpucu yalnızca "Yenile" gizliyken (active ve kalan süre 7 günden fazla): düğme görünürken çelişir. */}
+      {isActive && !canRenew(listing) ? (
+        <Text style={styles.hint}>Süresi dolmadan 7 gün kala yenilenebilir</Text>
+      ) : null}
+      {listing.status === 'sold' ? <Button title="Yayına geri al" onPress={onReactivate} disabled={busy} /> : null}
+      <Button title="Sil" variant="danger" onPress={onDelete} disabled={busy} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   box: { gap: spacing.sm },
+  statusBox: { gap: spacing.xs },
   statusRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  remaining: { fontSize: fontSize.sm, color: colors.textMuted },
-  note: { fontSize: fontSize.sm, color: colors.textMuted },
+  remaining: { fontSize: fontSize.sm, color: colors.inkMuted },
+  note: { fontSize: fontSize.sm, color: colors.inkMuted },
+  hint: { fontSize: fontSize.sm, color: colors.inkMuted, textAlign: 'center' },
 });

@@ -42,7 +42,6 @@ export function ContactActions({ phone, isOwn }: Props) {
           <Button
             title="WhatsApp"
             icon="logo-whatsapp"
-            variant="outline"
             onPress={() => open(`https://wa.me/90${national}`, 'Bu cihazda WhatsApp bağlantısı açılamıyor.')}
             style={styles.flex}
           />
@@ -50,7 +49,7 @@ export function ContactActions({ phone, isOwn }: Props) {
       ) : (
         <Text style={styles.note}>Satıcı telefon paylaşmadı</Text>
       )}
-      <Button title="Mesaj Gönder" icon="chatbubble-outline" variant="outline" disabled onPress={() => {}} />
+      <Button title="Mesaj Gönder" icon="chatbubble-outline" variant="muted" disabled onPress={() => {}} />
       <Text style={styles.soon}>Yakında</Text>
     </View>
   );

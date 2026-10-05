@@ -12,8 +12,9 @@ const TONES: Record<DisplayStatus, { fg: string; bg: string }> = {
   rejected: { fg: colors.danger, bg: '#FBEAEA' },
 };
 
-export function StatusBadge({ status }: { status: DisplayStatus }) {
-  const tone = TONES[status];
+// solid: yayındaki ilan için dolu yeşil çip (yalnızca detay ekranı kullanır); varsayılan görünüm değişmez.
+export function StatusBadge({ status, solid }: { status: DisplayStatus; solid?: boolean }) {
+  const tone = solid && status === 'active' ? { fg: colors.white, bg: colors.primary } : TONES[status];
   return (
     <View style={[styles.badge, { backgroundColor: tone.bg }]}>
       <Text style={[styles.text, { color: tone.fg }]}>{STATUS_LABELS[status]}</Text>

@@ -1,6 +1,6 @@
 # Migration'lar
 
-Migration'lar SQL Editor'den elle çalıştırılır (`db push` kullanılmaz). Sırayla çalıştır: `0001_profiles.sql`, `0002_listings.sql`, `0003_listing_thumbs.sql`, `0004_listing_management.sql`, `0005_favorites.sql`, `0006_reports_blocks.sql`.
+Migration'lar SQL Editor'den elle çalıştırılır (`db push` kullanılmaz). Sırayla çalıştır: `0001_profiles.sql`, `0002_listings.sql`, `0003_listing_thumbs.sql`, `0004_listing_management.sql`, `0005_favorites.sql`, `0006_reports_blocks.sql`, `0007_delete_account.sql`.
 
 Yeni migration'dan önce bu klasördeki dosyaları listele ve kullanılmamış sıradaki numarayı al. Uygulandığını varsayma: SQL Editor'de çalıştırıp Table Editor'dan doğrula.
 
@@ -605,6 +605,138 @@ select set_config('request.jwt.claims', json_build_object('sub','<A>','role','au
 set local role authenticated;
 insert into reports (reporter_id, listing_id, reason) values ('<A>', '22222222-2222-2222-2222-222222222222', 'yaniltici');
 rollback;
+```
+
+## 0007_delete_account.sql
+- **`delete_my_account()`**: argümansız, `returns void`, `security definer`, `set search_path = ''`. `auth.uid()` boşsa `Oturum gerekli` (42501). Yalnızca `auth.users`'tan çağıranın satırını siler; geri kalan mevcut FK'lerin `on delete` davranışıdır:
+  - `auth.users → profiles → listings → listing_images`: `cascade`.
+  - `favorites` ve `blocks`: `cascade`, iki yönde (kullanıcının kendi satırları ve onunla ilgili diğer kullanıcıların satırları).
+  - `reports`: `reporter_id` ve `listing_id` `set null`; `seller_id` ve `listing_title` kanıt kopyası kalır (0006 tasarımı değişmedi).
+- `execute` yalnızca `authenticated`'a açık (`public`/`anon` revoke). Argümansız olduğu için başkasının hesabını silmenin yolu yoktur.
+- **Storage dosyalarını fonksiyon silemez** (`storage.objects`'e doğrudan DELETE engelli). Uygulama (`src/lib/account.ts`) sırayla: (a) kullanıcının `active`/`sold` ilanlarını `removed` yapar, (b) `{uid}/` ve `{uid}/thumbs/` altındaki tüm dosyaları siler, (c) bu fonksiyonu çağırır, (d) oturumu kapatır. (a) ya da (b) hata verirse durur, hesap silinmez.
+- Çalıştırma: SQL Editor → New query → dosyayı yapıştır → Run. 0006'dan sonra çalıştırılmalı. Henüz çalıştırılmadı; aşağıdaki test de çalıştırılmadı.
+- Geri alma: `drop function public.delete_my_account();` (silinen hesaplar geri gelmez).
+- **Bilinmeyenler:** (1) Bazı Supabase storage şemalarında `storage.objects.owner` kullanıcıya bağlı olabilir ve dosyası olan kullanıcıyı silmeyi engelleyebilir; uygulama bu yüzden dosyaları önce siler. Canlıda bir hesabı silince Storage'da dosya kalmadığını ve RPC'nin hata vermediğini ayrıca kontrol et. (2) Dosyalar silinmiş ama RPC düşmüşse hesap durur (ilanlar `removed` ve görselsiz); yeniden denemek güvenlidir.
+
+### Test (0007)
+**Gerçek hesapla silme testi YOKTUR.** Test yalnızca sahte kullanıcılar B ve C ile çalışır: tek bir `do` bloğu, sahte kullanıcılar `auth.users`'a eklenir ve sonda `raise exception` ile her şey geri alınır. Başarılıysa son satır `TÜM TESTLER GEÇTİ (geri alındı)` mesajıyla hata olarak biter; `TEST BAŞARISIZ: …` ile başlayan mesaj bir kontrolün tutmadığını gösterir; başka bir hata beklenmedik bir durumdur.
+
+```sql
+-- Beklenen: ERROR: TÜM TESTLER GEÇTİ (geri alındı)
+-- Bu blok: sahte B'nin ilanı, favorileri, engelleri (iki yönde) ve şikayeti varken B delete_my_account() çağırır.
+--   B'nin auth.users, profiles, listings, listing_images, favorites ve blocks satırları gider;
+--   iki şikayet de KALIR: B'nin şikayetinde reporter_id null olur, C'nin şikayetinde (B'nin ilanı) listing_id null olur
+--   ve listing_title/seller_id kopyası durur; C ve C'nin ilanı etkilenmez.
+-- Ayrıca: anon çağıramaz, oturumsuz çağrı hata verir, fonksiyon argüman almaz (pg_proc).
+do $$
+declare
+  v_b uuid := 'b0000000-0000-0000-0000-00000000000b';
+  v_c uuid := 'c0000000-0000-0000-0000-00000000000c';
+  v_b_listing uuid := 'b1000000-0000-0000-0000-00000000000b';
+  v_c_listing uuid := 'c1000000-0000-0000-0000-00000000000c';
+  v_cat int;
+  v_cls int;
+  v_n int;
+  v_args int;
+  v_secdef boolean;
+  v_cfg text;
+  v_acl text;
+  r record;
+begin
+  -- Hazırlık (postgres rolüyle): sahte kullanıcılar; handle_new_user profil açar
+  insert into auth.users (id, aud, role, email) values
+    (v_b, 'authenticated', 'authenticated', 'b-test@example.invalid'),
+    (v_c, 'authenticated', 'authenticated', 'c-test@example.invalid');
+
+  select cat.id, ac.id into v_cat, v_cls
+  from categories cat join animal_classes ac on ac.category_id = cat.id
+  where cat.slug = 'buyukbas' and ac.name = 'İnek';
+
+  insert into listings (id, seller_id, category_id, animal_class_id, title, price, city, district) values
+    (v_b_listing, v_b, v_cat, v_cls, 'B ilanı', 1000, 'Konya', 'Selçuklu'),
+    (v_c_listing, v_c, v_cat, v_cls, 'C ilanı', 1000, 'Konya', 'Selçuklu');
+  insert into listing_images (listing_id, path, position) values (v_b_listing, v_b::text || '/x.jpg', 0);
+  insert into favorites (user_id, listing_id) values (v_b, v_c_listing), (v_c, v_b_listing);
+  insert into blocks (blocker_id, blocked_id) values (v_b, v_c), (v_c, v_b);
+  insert into reports (reporter_id, listing_id, reason) values
+    (v_b, v_c_listing, 'yaniltici'),   -- B, C'nin ilanını şikayet etti
+    (v_c, v_b_listing, 'yaniltici');   -- C, B'nin ilanını şikayet etti
+
+  -- 1) B kendi hesabını siler
+  perform set_config('request.jwt.claims', json_build_object('sub', v_b, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  perform public.delete_my_account();
+  reset role;
+
+  -- 2) B'ye ait her şey gitti
+  if exists (select 1 from auth.users where id = v_b) then raise exception 'TEST BAŞARISIZ: auth.users satırı duruyor'; end if;
+  if exists (select 1 from profiles where id = v_b) then raise exception 'TEST BAŞARISIZ: profil duruyor'; end if;
+  if exists (select 1 from listings where seller_id = v_b) then raise exception 'TEST BAŞARISIZ: B''nin ilanı duruyor'; end if;
+  if exists (select 1 from listing_images where listing_id = v_b_listing) then raise exception 'TEST BAŞARISIZ: B''nin fotoğraf satırı duruyor'; end if;
+  if exists (select 1 from favorites where user_id = v_b or listing_id = v_b_listing) then raise exception 'TEST BAŞARISIZ: favori satırı duruyor'; end if;
+  if exists (select 1 from blocks where blocker_id = v_b or blocked_id = v_b) then raise exception 'TEST BAŞARISIZ: engel satırı duruyor (iki yön)'; end if;
+
+  -- 3) Şikayetler kalır: B'nin şikayeti (C'nin ilanı) ve C'nin şikayeti (B'nin ilanı)
+  select count(*) into v_n from reports;
+  if v_n <> 2 then raise exception 'TEST BAŞARISIZ: şikayet sayısı % (beklenen 2)', v_n; end if;
+
+  select * into r from reports where listing_title = 'C ilanı';
+  if r.reporter_id is not null then raise exception 'TEST BAŞARISIZ: B''nin şikayetinde reporter_id null olmalı'; end if;
+  if r.listing_id is distinct from v_c_listing or r.seller_id is distinct from v_c then
+    raise exception 'TEST BAŞARISIZ: B''nin şikayetinde ilan/satıcı kopyası bozuldu';
+  end if;
+
+  select * into r from reports where listing_title = 'B ilanı';
+  if r.listing_id is not null then raise exception 'TEST BAŞARISIZ: B''nin ilanı silinince listing_id null olmalı'; end if;
+  if r.seller_id is distinct from v_b or r.reporter_id is distinct from v_c then
+    raise exception 'TEST BAŞARISIZ: C''nin şikayetinde seller_id kopyası ya da reporter_id bozuldu';
+  end if;
+
+  -- 4) C ve C'nin ilanı etkilenmedi
+  if not exists (select 1 from auth.users where id = v_c) then raise exception 'TEST BAŞARISIZ: C silindi'; end if;
+  if not exists (select 1 from profiles where id = v_c) then raise exception 'TEST BAŞARISIZ: C''nin profili silindi'; end if;
+  if not exists (select 1 from listings where id = v_c_listing) then raise exception 'TEST BAŞARISIZ: C''nin ilanı silindi'; end if;
+
+  -- 5) anon çağıramaz
+  begin
+    set local role anon;
+    perform public.delete_my_account();
+    reset role;
+    raise exception 'TEST BAŞARISIZ: anon fonksiyonu çağırabildi';
+  exception when insufficient_privilege then
+    reset role;
+  end;
+
+  -- 6) Oturumsuz (auth.uid() null) çağrı hata verir
+  begin
+    perform set_config('request.jwt.claims', '', true);
+    perform set_config('request.jwt.claim.sub', '', true);
+    set local role authenticated;
+    perform public.delete_my_account();
+    reset role;
+    raise exception 'TEST BAŞARISIZ: oturumsuz çağrı geçti';
+  exception when insufficient_privilege then
+    reset role;
+    if sqlerrm <> 'Oturum gerekli' then
+      raise exception 'TEST BAŞARISIZ: beklenen "Oturum gerekli", gelen: %', sqlerrm;
+    end if;
+  end;
+
+  -- 7) Fonksiyon argüman almaz (başkasını silemez), security definer, search_path sabit; yetkiler
+  select p.pronargs, p.prosecdef, p.proconfig::text, coalesce(p.proacl::text, '')
+    into v_args, v_secdef, v_cfg, v_acl
+    from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+   where n.nspname = 'public' and p.proname = 'delete_my_account';
+  if v_args <> 0 then raise exception 'TEST BAŞARISIZ: fonksiyon argüman alıyor (%)', v_args; end if;
+  if not v_secdef then raise exception 'TEST BAŞARISIZ: security definer değil'; end if;
+  if v_cfg is null or v_cfg not like '%search_path%' then raise exception 'TEST BAŞARISIZ: search_path sabit değil'; end if;
+  if position('=X/' in v_acl) > 0 then raise exception 'TEST BAŞARISIZ: public execute yetkisi var'; end if;
+  if has_function_privilege('anon', 'public.delete_my_account()', 'execute') then raise exception 'TEST BAŞARISIZ: anon execute yetkisi var'; end if;
+  if not has_function_privilege('authenticated', 'public.delete_my_account()', 'execute') then raise exception 'TEST BAŞARISIZ: authenticated execute yetkisi yok'; end if;
+
+  raise exception 'TÜM TESTLER GEÇTİ (geri alındı)';
+end;
+$$;
 ```
 
 ## Bilinen eksik

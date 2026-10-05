@@ -304,6 +304,11 @@ export type Database = {
     Views: Record<string, never>;
     Functions: {
       // 0004: yalnızca sahibi, active ve süresi dolmuş/kalan <= 7 gün ilan için; yeni expires_at döner.
+      // 0007: yalnızca çağıranın kendi hesabını siler (argümansız, auth.uid()).
+      delete_my_account: {
+        Args: Record<string, never>;
+        Returns: undefined;
+      };
       renew_listing: {
         Args: { p_listing_id: string };
         Returns: string;

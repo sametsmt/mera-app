@@ -35,6 +35,10 @@ function RootNavigator() {
           options={{ headerShown: true, title: 'Favorilerim', headerShadowVisible: false }}
         />
         <Stack.Screen
+          name="delete-account"
+          options={{ headerShown: true, title: 'Hesabı Sil', headerShadowVisible: false }}
+        />
+        <Stack.Screen
           name="blocked-users"
           options={{ headerShown: true, title: 'Engellediklerim', headerShadowVisible: false }}
         />

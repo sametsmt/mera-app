@@ -144,6 +144,18 @@ export default function ProfileScreen() {
 
         <Button title="Kaydet" onPress={save} loading={saving} disabled={!dirty} />
         <Button title="Çıkış Yap" variant="danger" onPress={logout} style={styles.logout} />
+
+        <View style={styles.danger}>
+          <Text style={styles.dangerTitle}>Tehlikeli alan</Text>
+          <Text style={styles.dangerText}>Hesabınızı ve tüm verilerinizi kalıcı olarak silebilirsiniz.</Text>
+          <Button
+            title="Hesabı sil"
+            icon="trash-outline"
+            variant="danger"
+            // typedRoutes tipleri dev server ile üretilir; yeni rota ilk başlatmaya kadar tipte yoktur.
+            onPress={() => router.push('/delete-account' as Href)}
+          />
+        </View>
       </ScrollView>
     </KeyboardAvoidingView>
   );
@@ -211,4 +223,14 @@ const styles = StyleSheet.create({
   error: { fontSize: fontSize.md, color: colors.danger, textAlign: 'center' },
   retry: { alignSelf: 'stretch', marginTop: spacing.md },
   logout: { marginTop: spacing.md },
+  danger: {
+    marginTop: spacing.xl,
+    gap: spacing.sm,
+    padding: spacing.md,
+    borderWidth: 1,
+    borderColor: colors.danger,
+    borderRadius: radius.md,
+  },
+  dangerTitle: { fontSize: fontSize.md, fontWeight: '700', color: colors.danger },
+  dangerText: { fontSize: fontSize.sm, color: colors.textMuted },
 });

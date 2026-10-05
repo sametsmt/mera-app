@@ -18,11 +18,12 @@ MERA: Türkiye'de büyükbaş / küçükbaş / kanatlı hayvan alım-satım mobi
 | 2D İlanlarım / düzenle / sil / yenile / satıldı | Tamam (kısmen sözlü doğrulama) | `0004` Supabase'de uygulandı; SQL testleri 1–7b geçti, `listings_guard` tetikleyicisi açık, test verisi kalmadı. Ekranlar: Samet elle denedi, çalıştı (sözlü bildirim). Storage dosya silme: bir ilan silindikten sonra tam kopya ve `thumbs/` dosyalarının kalmadığı elle doğrulandı (sözlü bildirim, kayıt yok). **Doğrulanmadı:** B kullanıcısının oturumuyla A'nın Storage dosyasını silme denemesi (ikinci hesap gerekiyor) |
 | 3A Feed'de arama ve filtre | Tamam (sözlü doğrulama) | Başlık araması, il, fiyat aralığı; migration yok. Samet simülatörde elle denedi, çalıştı (sözlü bildirim). Kod düzeyinde ayrıca denenmeyenler: PostgREST'te `*` davranışı (Riskler 13), büyük veride arama performansı (Riskler 12) |
 | 3B Favori | Kod yazıldı; 0005 Supabase'de uygulandı (kullanıcı bildirdi); testler ve UI doğrulanmadı | `0005_favorites.sql` (yeni tablo `favorites`), kalp düğmesi (kart + detay), Favorilerim ekranı. Hiçbir parçası doğrulanmış sayılmaz; yalnızca `tsc` çalıştırıldı |
-| 4A-1 Şikayet ve kullanıcı engelleme | Kod yazıldı; **0006 uygulanmadı; testler çalıştırılmadı; UI denenmedi** | `0006_reports_blocks.sql`: `reports`, `blocks`, `listings` üzerinde restrictive select politikası. Detayda "Şikayet et" / "Satıcıyı engelle", Profil > Engellediklerim. Hiçbir parçası doğrulanmış sayılmaz; yalnızca `tsc` çalıştırıldı |
-| 4 (kalan) Mesajlaşma, SMS doğrulama, hesap silme | Yok | Mesajlar sekmesi `ComingSoon`, "Mesaj Gönder" butonu pasif |
+| 4A-1 Şikayet ve kullanıcı engelleme | 0006 Supabase'de uygulandı ve doğrulandı (Samet bildirdi); arayüzün denendiği bildirilmedi | `0006_reports_blocks.sql`: `reports`, `blocks`, `listings` üzerinde restrictive select politikası. Detayda "Şikayet et" / "Satıcıyı engelle", Profil > Engellediklerim. Arayüz ekranları (şikayet sayfası, engelle, Engellediklerim) için doğrulama bildirilmedi |
+| 4A-2 Hesap silme | Kod yazıldı; **0007 uygulanmadı; testler çalıştırılmadı; UI denenmedi** | `0007_delete_account.sql`: `delete_my_account()`; `src/lib/account.ts`; Profil > Hesabı sil, `app/delete-account.tsx`. Apple token iptali eksik (mağaza öncesi) |
+| 4 (kalan) Mesajlaşma, SMS doğrulama, Gizlilik Politikası ve Kullanım Koşulları (4A-3) | Yok | Mesajlar sekmesi `ComingSoon`, "Mesaj Gönder" butonu pasif |
 | 5 Admin paneli, AI ön moderasyon | Yok | `pending`/`rejected` status DB'de hazır, kullanan kod yok |
 
-Migration'lar 0001–0004 uzak Supabase'de uygulanmıştır; 0005 uygulandı (kullanıcı bildirdi; testleri ve UI doğrulanmadı); **0006 henüz uygulanmadı** (0004: Samet uygulandığını ve testlerin geçtiğini bildirdi). 3A yeni migration gerektirmez.
+Migration'lar 0001–0004 uzak Supabase'de uygulanmıştır; 0005 uygulandı (kullanıcı bildirdi; testleri ve UI doğrulanmadı); 0006 uygulandı ve doğrulandı (Samet bildirdi); **0007 henüz uygulanmadı** (0004: Samet uygulandığını ve testlerin geçtiğini bildirdi). 3A yeni migration gerektirmez.
 
 **Hiç doğrulanmamış alanlar:** (a) B kullanıcısının oturumuyla A'nın Storage dosyasını silme denemesi, (b) Apple ile giriş, (c) Android'de herhangi bir şey.
 
@@ -60,22 +61,23 @@ app/                      Expo Router rotaları
   (tabs)/index.tsx        Feed (kategori chip + sonsuz kaydırma)
   (tabs)/post.tsx         İlan ver (ListingForm)
   (tabs)/messages.tsx     ComingSoon
-  (tabs)/profile.tsx      Profil düzenle, Favorilerim, Engellediklerim ve İlanlarım bağlantıları, çıkış
+  (tabs)/profile.tsx      Profil düzenle, Favorilerim, Engellediklerim ve İlanlarım bağlantıları, çıkış, Hesabı sil (tehlike alanı)
   listing/[id].tsx        İlan detayı (sahibine durum + işlem butonları)
   listing/edit/[id].tsx   İlan düzenle (ListingForm)
   my-listings.tsx         İlanlarım
   favorites.tsx           Favorilerim
   blocked-users.tsx       Engellediklerim
+  delete-account.tsx      Hesabı sil
 src/
   providers/              AuthProvider (session + loading), FavoritesProvider (favori ilan kimlikleri, iyimser toggle)
   hooks/                  useListingFeed, useProfile, useReferenceData
-  lib/                    supabase, socialAuth(.native/.types), listings, favorites, moderation, listingForm, listingStatus, escapeLike, format, confirm
+  lib/                    supabase, socialAuth(.native/.types), listings, favorites, moderation, account, listingForm, listingStatus, escapeLike, format, confirm
   components/             Button, Avatar, ComingSoon, AppleSignInButton(.native)
   components/listing/     ListingForm (ilan ver + düzenle ortak formu), OwnerActions, StatusBadge,
                           ListingCard (ownerView seçeneği, kalp), FavoriteButton, ModerationActions, ReportSheet, FeedFilterSheet, PhotoStrip (sıralama), PhotoGallery ve diğerleri
   constants/turkeyCities  81 il
   theme/, types/database.ts (elle yazılmış tipler, generate edilmemiş; Functions: renew_listing)
-supabase/migrations/      0001–0006 (+ README_MIGRATIONS.md: her migration + RLS test SQL'leri)
+supabase/migrations/      0001–0007 (+ README_MIGRATIONS.md: her migration + RLS test SQL'leri)
 ```
 
 Platform ayrımı: `socialAuth.ts` / `AppleSignInButton.tsx` web sürümü (devre dışı); `.native` dosyalar iOS/Android. Apple yalnızca iOS.
@@ -91,7 +93,8 @@ Platform ayrımı: `socialAuth.ts` / `AppleSignInButton.tsx` web sürümü (devr
 | `0003_listing_thumbs.sql` | `listing_images.thumb_path` (nullable). INSERT policy'sini yeniden yazar (`path` `{uid}/`, `thumb_path` `{uid}/thumbs/` ile başlamalı). `grant insert (thumb_path)`. |
 | `0004_listing_management.sql` | `listings_guard()` sıkılaştırıldı (aşağıda). `renew_listing(uuid)` RPC: security definer; yalnızca sahibi, `active` ve süresi dolmuş/kalan ≤ 7 gün; yeni süre `expires_at = default`; `execute` yalnız `authenticated`. |
 | `0005_favorites.sql` | `favorites(user_id, listing_id, created_at)`; bileşik birincil anahtar; `profiles` ve `listings` silinince cascade. RLS: kendi satırını okur/siler; ekleme yalnızca kendi adına ve yalnızca başkasının yayındaki (active, süresi dolmamış) ilanı için. **Uygulanmadı.** |
-| `0006_reports_blocks.sql` | `blocks(blocker_id, blocked_id)` (bileşik anahtar, kendini engelleme `check`, cascade). `listings` üzerinde yeni **restrictive** select politikası `listings_hide_blocked_sellers`: engellenen satıcının ilanları engelleyene görünmez (mevcut politikalara dokunmaz). `reports(reporter_id, listing_id, seller_id, listing_title, reason, note, status, created_at)`: `unique(reporter_id, listing_id)`, sebep/not/durum `check`'leri, `reports_fill_snapshot()` (security definer) ilandan kopya doldurur. Kullanıcı reports'u okuyamaz, yalnız `service_role`. **Uygulanmadı.** |
+| `0006_reports_blocks.sql` | `blocks(blocker_id, blocked_id)` (bileşik anahtar, kendini engelleme `check`, cascade). `listings` üzerinde yeni **restrictive** select politikası `listings_hide_blocked_sellers`: engellenen satıcının ilanları engelleyene görünmez (mevcut politikalara dokunmaz). `reports(reporter_id, listing_id, seller_id, listing_title, reason, note, status, created_at)`: `unique(reporter_id, listing_id)`, sebep/not/durum `check`'leri, `reports_fill_snapshot()` (security definer) ilandan kopya doldurur. Kullanıcı reports'u okuyamaz, yalnız `service_role`. **Uygulandı ve doğrulandı (Samet bildirdi).** |
+| `0007_delete_account.sql` | `delete_my_account()` (argümansız, `security definer`, `search_path = ''`): çağıranın `auth.users` satırını siler; cascade profili, ilanları, fotoğraf satırlarını, favorileri ve iki yönlü engelleri götürür; şikayetler `set null` ile kalır (kanıt kopyası durur). `execute` yalnız `authenticated`. **Uygulanmadı.** |
 
 Trigger'lar:
 - `listings_guard` (0004 sonrası): animal_class/breed kategoriyle tutarlı olmalı. INSERT yalnızca `active`. UPDATE'te `seller_id` ve `created_at` değişmez. İstemci yalnızca `active/sold/removed` yapabilir. Açık geçişler: `active→sold`, `sold→active`, `active→removed`. `removed` son durumdur (kullanıcıdan değişmez). `pending`/`rejected` ilan istemciden hiç güncellenemez (DELETE serbest); Aşama 5'te bu kontrole admin kolu eklenecek (migration'da TODO). Muafiyet yalnızca `service_role`.
@@ -108,8 +111,8 @@ Genel: tüm tablolarda RLS açık, `anon` hiçbir şeye erişemez (`revoke all` 
 | listings | `active` ve süresi dolmamış, ya da kendi ilanı (her durum) | `seller_id = auth.uid()`; kolon listesi (status, expires_at yok) | kendi satırı; kolonlar: içerik alanları + `status` (geçişler guard'da); `expires_at` yalnız `renew_listing` ile | kendi satırı (her durumda) |
 | listing_images | görünür ilana ait olanlar | ilan sahibi; `path`/`thumb_path` kendi klasöründe | ilan sahibi; yalnız `position` | ilan sahibi |
 | favorites (0005, uygulanmadı) | yalnız kendi satırların | `user_id = auth.uid()` ve ilan `active`, `expires_at > now()`, `seller_id <> auth.uid()`; kolonlar: `user_id`, `listing_id` | yok | yalnız kendi satırların |
-| blocks (0006, uygulanmadı) | yalnız kendi satırların (`blocker_id = auth.uid()`) | `blocker_id = auth.uid()`; kolonlar: `blocker_id`, `blocked_id` | yok | yalnız kendi satırların |
-| reports (0006, uygulanmadı) | **yok** (yalnız `service_role`) | `reporter_id = auth.uid()` ve görünür, başkasına ait ilan; kolonlar: `reporter_id`, `listing_id`, `reason`, `note` | yok (yalnız `service_role`) | yok (yalnız `service_role`) |
+| blocks (0006) | yalnız kendi satırların (`blocker_id = auth.uid()`) | `blocker_id = auth.uid()`; kolonlar: `blocker_id`, `blocked_id` | yok | yalnız kendi satırların |
+| reports (0006) | **yok** (yalnız `service_role`) | `reporter_id = auth.uid()` ve görünür, başkasına ait ilan; kolonlar: `reporter_id`, `listing_id`, `reason`, `note` | yok (yalnız `service_role`) | yok (yalnız `service_role`) |
 | storage.objects (`listing-images`) | yalnız kendi klasörü | yalnız kendi klasörü | policy yok | yalnız kendi klasörü |
 
 `listings` üzerinde 0006 ile ek bir **restrictive** select politikası var (`listings_hide_blocked_sellers`): mevcut `listings_select_visible` ile VE'lenir. Kendi ilanların her zaman görünür.
@@ -162,7 +165,7 @@ Ekranlar: `listing/[id].tsx` (butonlar `OwnerActions`), `listing/edit/[id].tsx`.
 - **Yayından düşen ilan:** listelenmez, favori satırı silinmez; ilan tekrar yayına girerse (yenilenir, `sold → active`) listede geri gelir. "Artık yayında değil" kartı gösterilemez: başkasının yayında olmayan ilanı RLS yüzünden gelmez. `listings!inner` ve istemcideki `isLive` süzmesi aynı kuralı uygular (`status = active` ve `expires_at > now`), `isLive` yalnızca savunma ve saat farkı içindir; kendi ilanı favorilenemediği için iki sonuç aynı olmalıdır (**koddan çıkarıldı, denenmedi**).
 - **Favorilerim'de kalbi kapatmak:** kart listeden hemen çıkmaz, kalp boşalır; kapalı kartlar ekrandan çıkarken ya da yenilemede (çekip yenile, ekrana dönüş) temizlenir.
 
-### Şikayet ve engelleme (4A-1, kod yazıldı; 0006 uygulanmadı, UI denenmedi)
+### Şikayet ve engelleme (4A-1; 0006 uygulandı ve doğrulandı (Samet bildirdi), arayüz doğrulaması bildirilmedi)
 
 - **Şikayet (`ReportSheet` + `ModerationActions`):** ilan detayında "Şikayet et" (alttan sayfa). 5 sebep (Yanıltıcı ilan, Sahte / dolandırıcılık, Uygunsuz içerik, Yasaklı ürün, Diğer), isteğe bağlı not (≤ 500; "Diğer" için ≥ 5 karakter zorunlu, arayüz `validateReport` ve DB `check`). Kendi ilanında görünmez. Yinelenen şikayet `23505` ile "Bu ilanı zaten şikayet ettiniz." olur. İstemci `reports`'a insert ederken `.select()` kullanmaz (SELECT yetkisi yok; `src/lib/moderation.ts`'te yorumlu). Kullanıcı kendi şikayetini okuyamaz, "şikayet edildi" durumu arayüzde önceden gösterilmez. Rapor ilan silinse de kalır (`seller_id`, `listing_title` kopyası).
 - **Engelleme:** detayda "Satıcıyı engelle" (onay penceresi: engel sonrası ilanın şikayet edilemeyeceği uyarısı). Başarılı olunca ekran `router.back()` ile kapanır. Engel `blocks`'a yazılır; etkisi veritabanındadır: yeni restrictive select politikası engellenen satıcının ilanlarını engelleyen için feed, arama, Favorilerim, ilan detayı ve `listing_images`'ta gizler. İstemcide feed, `epoch`, `dedupe`, `silentRefresh`, sayfalama değişmedi.
@@ -171,6 +174,13 @@ Ekranlar: `listing/[id].tsx` (butonlar `OwnerActions`), `listing/edit/[id].tsx`.
 - **Tek yönlü:** engellenen kişi engelleyenin ilanlarını görmeye devam eder; engelini görmez. Mesajlaşma (4B) gelince karşılıklı kural eklenecek.
 - **Favoriler:** engellenen satıcının favorilediğin ilanları gizlenir, satırlar silinmez; engel kalkınca geri gelir.
 - **Sınırlama:** engelledikten sonra ilan görünmez olduğundan o satıcının ilanı şikayet edilemez.
+
+### Hesap silme (4A-2, kod yazıldı; 0007 uygulanmadı, testler çalıştırılmadı, UI denenmedi)
+
+- **Ekran:** Profil sekmesinin altında "Tehlikeli alan" > "Hesabı sil" → `app/delete-account.tsx`. Ne silineceği yazılı ("Hesabınız, ilanlarınız, fotoğraflarınız, favorileriniz ve engelleriniz kalıcı olarak silinir. Şikayet kayıtları güvenlik amacıyla saklanır."), kullanıcı **SİL** yazar ("SİL", "SIL", "sil" kabul; İ/ı/I/i aynı sayılır, `isDeleteConfirmed`), eşleşene kadar buton pasif. İşlem sürerken adım yazısı gösterilir, buton yükleniyor, çift gönderim engelli, `usePreventRemove` ile ekrandan çıkış engelli (hata olursa kilit kalkar).
+- **Akış (`src/lib/account.ts`, `deleteMyAccount`):** (a) `active`/`sold` ilanları `removed` yap (hata olursa dur); (b) `{uid}/` ve `{uid}/thumbs/` altındaki tüm dosyaları önce topla (sayfalı `list`), sonra 100'erli sil (hata olursa dur; silinen sayı istenenden azsa `console.warn`); (c) `delete_my_account()` RPC; (d) `signOutAll()` ve yedek `signOut({ scope: 'local' })`. (a) ya da (b) hata verirse hesap silinmez ve yeniden denenebilir. Giriş ekranına dönüş `AuthProvider` oturum değişimiyle.
+- **Veritabanı (0007):** `delete_my_account()` yalnızca `auth.users` satırını siler; cascade profili, ilanları, `listing_images` satırlarını, favorileri (iki yönde) ve engelleri (iki yönde) götürür; `reports` satırları `set null` ile kalır, `seller_id` ve `listing_title` kopyası durur. Argümansızdır: başkasının hesabını silmenin yolu yoktur.
+- **Oturum değişince durum:** `FavoritesProvider` `userId` değişince sıfırlanıyor (kod okuması); engel için ayrı oturum durumu yok; `(tabs)` oturum kalkınca unmount olur. Çalıştırılarak doğrulanmadı.
 
 ## 8. Feed ve sayfalama
 
@@ -186,6 +196,7 @@ Ekranlar: `listing/[id].tsx` (butonlar `OwnerActions`), `listing/edit/[id].tsx`.
 
 ## 9. Bilinen eksikler
 
+- **Mağazaya göndermeden önce (açık):** hesap silinirken Apple (Sign in with Apple) token iptali yok; Apple Developer hesabı olmadığı için test edilemiyor. Gizlilik Politikası ve Kullanım Koşulları bağlantıları da yok (4A-3).
 - Şikayetleri okuyacak/işleyecek admin arayüzü yok (Aşama 5); şikayetler yalnız `service_role` ile okunur. Engel tek yönlüdür. Favorilerim en yeni 100 favoriyi gösterir, sayfalama yok. Arama yalnızca başlıkta; ilçe, ırk, hayvan sınıfı filtresi yok. Mesajlaşma, SMS telefon doğrulama, şikayet/engelle, hesap silme yok. Admin/moderasyon yok.
 - Kullanım Koşulları / Gizlilik Politikası giriş ekranında düz metin, bağlantı yok.
 - Test altyapısı yok (birim/e2e). 2D UI ve 3A elle denendi (Samet, sözlü bildirim); RLS testleri elle (SQL: `README_MIGRATIONS.md`).
@@ -220,12 +231,19 @@ Açık:
 20. **Favori kimliği üst sınırı:** Provider en fazla 1000 favori kimliği yükler. Daha fazla favorisi olan kullanıcıda en eski favorilerin kalbi yanlışlıkla boş görünür (ve yeniden eklenmeye çalışılırsa unique ihlali başarı sayılır). DB'de satır sayısı sınırı yok.
 21. **Favori satırları birikir:** yayından düşen ilanların favori satırları silinmez (ilan silinene kadar kalır); temizleyen iş yok.
 22. **Kalp durumu eski olabilir:** başka cihazda yapılan favori değişikliği bu cihazda ancak provider yeniden yüklenince (oturum değişince) görünür; çekip yenileme provider'ı yeniden yüklemez.
-23. **Şikayet/engel doğrulanmadı.** 0006 uygulanmadı, RLS testleri çalıştırılmadı, UI denenmedi. Restrictive politikanın tüm `listings` okumalarını (feed, detay, Favorilerim) bozmadığı doğrulanmadı; uygulama sonrası kontrol `README_MIGRATIONS.md`'de.
+23. **Şikayet/engel arayüzü doğrulanmadı.** 0006 DB tarafı Samet tarafından doğrulandı; şikayet sayfası, engelleme akışı, feed'in yeniden yüklenmesi ve Engellediklerim ekranının denendiği bildirilmedi.
 24. **Şikayet/engel sınırı yok.** Kullanıcı başına şikayet ya da engel sayısı sınırı yok; spam şikayet edilebilir (Aşama 5).
 25. **Engel sonrası şikayet edilemez** (ilan görünmez olur); arayüz uyarır.
 26. **Restrictive politika maliyeti:** her `listings` okumasında `blocks` anahtarında bir indeks araması; ölçülmedi, büyük ölçekte izlenmeli.
 27. **Engel tek yönlü:** engellenen kişi engelleyenin ilanlarını görür; engelleyen kişi engellenenin ilanlarını göremez. Mesajlaşma gelince (4B) gözden geçirilecek.
 28. **Şikayet kayıtlarında kişisel veri:** `reporter_id` hesap silinince `null` olur ama not metni ve ilan başlığı kopyası kalır.
+29. **Hesap silme doğrulanmadı.** 0007 uygulanmadı, test çalıştırılmadı, UI denenmedi.
+30. **Apple token iptali yok:** Sign in with Apple ile açılmış hesap silinince Apple tarafındaki yetki iptal edilmiyor. Mağaza inceleme riski; mağazaya göndermeden önce yapılmalı (Apple Developer hesabı gerekir).
+31. **Hata penceresi:** dosyalar silindikten sonra RPC düşerse dosyalar gitmiş, hesap duruyor (ilanlar zaten `removed`). Yeniden denemek güvenli; ama araya uygulama kapanırsa kullanıcı görselsiz `removed` ilanlarla kalır.
+32. **`removed` kalıcı:** hesap silme akışı yarıda kalırsa ilanlar `removed` kalır ve geri alınamaz (guard `removed`'ı son durum yapar).
+33. **Storage sahipliği (doğrulanmadı):** bazı Supabase storage şemalarında `storage.objects.owner` kullanıcıya bağlı olabilir ve dosyası olan kullanıcıyı silmeyi engeller; uygulama dosyaları önce siler. Canlıda ayrıca kontrol edilecek (Samet).
+34. **"SİL" eşleşmesi:** `isDeleteConfirmed` elle normalizasyon yapar (Hermes'in `toLocaleUpperCase('tr-TR')` desteğine bağlı değil); `ı` ile `i` de aynı sayıldığı için "sıl" de kabul edilir. Cihazda denenmedi.
+35. **`usePreventRemove` içe aktarması** `@react-navigation/native`'den (paket `package.json`'da doğrudan yok, expo-router ile gelir). Başarılı silmede oturum kalkınca ekranın unmount olması koşullu render olduğundan engellenmemeli; cihazda denenmedi.
 
 2D'de kapatılanlar (0004 uygulandı, SQL testleri geçti; ekran ve Storage silme sözlü bildirimle doğrulandı):
 - `removed → active` kullanıcıya kapandı; `pending`/`rejected` ilan içeriği artık düzenlenemez.

@@ -119,6 +119,13 @@ export default function ProfileScreen() {
           onPress={() => router.push('/favorites' as Href)}
         />
         <Button
+          title="Engellediklerim"
+          icon="ban-outline"
+          variant="outline"
+          // typedRoutes tipleri dev server ile üretilir; yeni rota ilk başlatmaya kadar tipte yoktur.
+          onPress={() => router.push('/blocked-users' as Href)}
+        />
+        <Button
           title="İlanlarım"
           icon="list-outline"
           variant="outline"

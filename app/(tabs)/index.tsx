@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -14,6 +14,7 @@ import {
 } from '@/components/listing/FeedFilterSheet';
 import { CARD_GAP, CARD_HEIGHT, ListingCard } from '@/components/listing/ListingCard';
 import { ListingSkeleton } from '@/components/listing/ListingSkeleton';
+import { useBlocksVersion } from '@/hooks/useBlocksVersion';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { useListingFeed } from '@/hooks/useListingFeed';
 import { useReferenceData } from '@/hooks/useReferenceData';
@@ -41,6 +42,16 @@ export default function HomeScreen() {
     minPrice: applied.minPrice,
     maxPrice: applied.maxPrice,
   });
+
+  // Engel listesi değişince (engelle / engeli kaldır) feed mevcut sıfırlama yolundan baştan yüklenir.
+  const blocksVersion = useBlocksVersion();
+  const seenBlocksVersion = useRef(blocksVersion);
+  const { retry } = feed;
+  useEffect(() => {
+    if (seenBlocksVersion.current === blocksVersion) return;
+    seenBlocksVersion.current = blocksVersion;
+    retry();
+  }, [blocksVersion, retry]);
 
   const filterCount = activeFilterCount(applied);
   // Kategori de kriter sayılır: boş sonuç ekranı "ilan yok" yerine "kriterlere uygun ilan yok" der.

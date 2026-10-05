@@ -121,6 +121,46 @@ export type FavoriteInsert = {
   listing_id: string;
 };
 
+export type ReportReason =
+  | 'yaniltici'
+  | 'sahte_dolandiricilik'
+  | 'uygunsuz_icerik'
+  | 'yasakli_urun'
+  | 'diger';
+export type ReportStatus = 'open' | 'reviewed' | 'dismissed' | 'actioned';
+
+// İstemci reports'u okuyamaz (SELECT yok); bu tip yalnızca service_role/admin içindir (Aşama 5).
+export type Report = {
+  id: string;
+  reporter_id: string | null;
+  listing_id: string | null;
+  seller_id: string | null;
+  listing_title: string | null;
+  reason: ReportReason;
+  note: string | null;
+  status: ReportStatus;
+  created_at: string;
+};
+
+// seller_id, listing_title, status, id, created_at istemciden yazılamaz (bkz. 0006_reports_blocks.sql).
+export type ReportInsert = {
+  reporter_id: string;
+  listing_id: string;
+  reason: ReportReason;
+  note?: string | null;
+};
+
+export type Block = {
+  blocker_id: string;
+  blocked_id: string;
+  created_at: string;
+};
+
+export type BlockInsert = {
+  blocker_id: string;
+  blocked_id: string;
+};
+
 export type Database = {
   public: {
     Tables: {
@@ -214,6 +254,48 @@ export type Database = {
             columns: ['listing_id'];
             isOneToOne: false;
             referencedRelation: 'listings';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      reports: {
+        Row: Report;
+        Insert: ReportInsert;
+        Update: never;
+        Relationships: [
+          {
+            foreignKeyName: 'reports_reporter_id_fkey';
+            columns: ['reporter_id'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'reports_listing_id_fkey';
+            columns: ['listing_id'];
+            isOneToOne: false;
+            referencedRelation: 'listings';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      blocks: {
+        Row: Block;
+        Insert: BlockInsert;
+        Update: never;
+        Relationships: [
+          {
+            foreignKeyName: 'blocks_blocker_id_fkey';
+            columns: ['blocker_id'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'blocks_blocked_id_fkey';
+            columns: ['blocked_id'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
             referencedColumns: ['id'];
           },
         ];

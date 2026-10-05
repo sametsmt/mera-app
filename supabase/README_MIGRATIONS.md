@@ -1,6 +1,6 @@
 # Migration'lar
 
-Migration'lar SQL Editor'den elle çalıştırılır (`db push` kullanılmaz). Sırayla çalıştır: `0001_profiles.sql`, `0002_listings.sql`, `0003_listing_thumbs.sql`, `0004_listing_management.sql`, `0005_favorites.sql`.
+Migration'lar SQL Editor'den elle çalıştırılır (`db push` kullanılmaz). Sırayla çalıştır: `0001_profiles.sql`, `0002_listings.sql`, `0003_listing_thumbs.sql`, `0004_listing_management.sql`, `0005_favorites.sql`, `0006_reports_blocks.sql`.
 
 Yeni migration'dan önce bu klasördeki dosyaları listele ve kullanılmamış sıradaki numarayı al. Uygulandığını varsayma: SQL Editor'de çalıştırıp Table Editor'dan doğrula.
 
@@ -282,6 +282,330 @@ rollback;
 ```
 
 Kullanıcı (profil) silinince de favoriler gider (`user_id ... on delete cascade`); bu SQL ile ayrıca test edilmedi.
+
+## 0006_reports_blocks.sql
+- **`blocks`:** `(blocker_id, blocked_id)` birincil anahtar, `check (blocker_id <> blocked_id)` (kendini engelleyemez), ikisi de `profiles`'a `on delete cascade`. RLS: kullanıcı yalnızca kendi engellerini okur, ekler, siler; UPDATE yok; `anon` yok. Engellenen kişi engellendiğini göremez.
+- **Restrictive politika:** `listings_hide_blocked_sellers` (`as restrictive`, `for select`, `to authenticated`). Mevcut `listings_select_visible`'a dokunmaz, onunla VE'lenir: engellenen satıcının ilanları engelleyene feed, arama, Favorilerim, ilan detayı, `listing_images` ve favori ekleme koşulunda görünmez. Satıcı kendi ilanlarını görmeye devam eder (kendini engelleyemez). Tek yönlü: engellenen kişi engelleyenin ilanlarını görmeye devam eder. Geri alma: `drop policy "listings_hide_blocked_sellers" on public.listings;`
+- **`reports`:** `reporter_id` (nullable, `on delete set null`), `listing_id` (nullable, `on delete set null`), `seller_id` ve `listing_title` (ilandan trigger ile kopyalanan, FK'siz kanıt kopyaları), `reason` (5 anahtar: `yaniltici`, `sahte_dolandiricilik`, `uygunsuz_icerik`, `yasakli_urun`, `diger`), `note` (≤ 500; `diger` için ≥ 5 karakter), `status` (`open` varsayılan; `reviewed`, `dismissed`, `actioned`), `created_at`. `unique (reporter_id, listing_id)`: aynı ilan iki kez şikayet edilemez.
+- **`reports_fill_snapshot()`:** `security definer`, `search_path = ''`, `execute` `public`/`anon`/`authenticated`'dan revoke. `BEFORE INSERT` trigger'ı `seller_id` ve `listing_title`'ı ilandan doldurur.
+- **RLS ve grant (reports):** INSERT yalnızca `reporter_id = auth.uid()` ve görünür, başkasına ait bir ilan için; kolon bazlı `insert (reporter_id, listing_id, reason, note)`. Kullanıcı için SELECT/UPDATE/DELETE politikası ve grant'i **yok**: şikayetleri yalnızca `service_role` okur (açık `grant select, update, delete`). **İstemci insert'ten sonra `.select()` kullanamaz** (SELECT yetkisi olmadığı için hata verir); yinelenen şikayet `23505` ile anlaşılır.
+- **Bilinen sınırlama:** satıcı engellenince ilanı görünmez olduğundan ondan sonra şikayet edilemez (şikayet INSERT'indeki alt sorgu listings RLS'ine tabidir). Arayüz engel onayında uyarır.
+- **`reports` yeni bir `listings` ↔ `profiles` yolu açar.** İstemcide listings → profiles gömmesi açık kısıt adıyla yapılmalıdır (`profiles!listings_seller_id_fkey`); `blocks` için `profiles!blocks_blocked_id_fkey`.
+- Çalıştırma: SQL Editor → New query → dosyayı yapıştır → Run. 0005'ten sonra çalıştırılmalı. Henüz çalıştırılmadı; aşağıdaki testler de çalıştırılmadı.
+
+### 0006 uygulama sonrası kontrol
+0006'yı çalıştırdıktan sonra, testlerden önce uygulamada şunları dene:
+1. **İlan detayı açılıyor mu?** Herhangi bir ilanı aç; "İlan yüklenemedi" çıkmamalı (detay sorgusu `profiles` gömer, `reports` yeni bir yol açtı; `DETAIL_SELECT` açık kısıt adı kullanıyor ama yine de dene).
+2. **Feed açılıyor mu?** Ana sayfa ilanları listelemeli (restrictive politika tüm `listings` okumalarından geçer).
+3. **Favorilerim açılıyor mu?** (`listings!inner` gömmesi.)
+4. Politikaların kurulduğunu SQL ile doğrula:
+```sql
+select policyname, permissive, cmd from pg_policies
+where schemaname = 'public' and tablename = 'listings' order by policyname;
+-- Beklenen: listings_hide_blocked_sellers | RESTRICTIVE | SELECT satırı, diğer politikalar PERMISSIVE olarak duruyor
+```
+Herhangi biri bozuksa, önce `drop policy "listings_hide_blocked_sellers" on public.listings;` ile restrictive politikayı geri al ve kontrolü tekrarla.
+
+### RLS testleri (0006)
+`<A>` ve `<B>` iki farklı gerçek kullanıcının `profiles.id` değeri. Üçüncü kullanıcı C, hazırlık bloğunda `auth.users`'a geçici eklenir (`handle_new_user` profil açar) ve `rollback` ile gider. Her test kendi `begin`/`rollback` bloğunda; hazırlık bloğunu her testin başına koy. A'nın ilanı `1111…`, B'nin `2222…`, C'nin `3333…`.
+
+```sql
+-- Ortak hazırlık (postgres rolüyle)
+begin;
+insert into auth.users (id, aud, role, email)
+values ('33333333-3333-3333-3333-333333333333', 'authenticated', 'authenticated', 'c-test@example.invalid');
+
+insert into listings (id, seller_id, category_id, animal_class_id, title, price, city, district)
+select v.id::uuid, v.seller::uuid, c.id, ac.id, v.title, 1000, 'Konya', 'Selçuklu'
+from (values
+  ('11111111-1111-1111-1111-111111111111', '<A>', 'A ilanı'),
+  ('22222222-2222-2222-2222-222222222222', '<B>', 'B ilanı'),
+  ('33333333-3333-3333-3333-333333333333', '33333333-3333-3333-3333-333333333333', 'C ilanı')
+) as v (id, seller, title)
+cross join categories c
+join animal_classes ac on ac.category_id = c.id
+where c.slug = 'buyukbas' and ac.name = 'İnek';
+```
+
+**Şikayet (reports)**
+
+```sql
+-- R1) A, B'nin ilanını şikayet eder  → Beklenen: INSERT 0 1
+select set_config('request.jwt.claims', json_build_object('sub','<A>','role','authenticated')::text, true);
+set local role authenticated;
+insert into reports (reporter_id, listing_id, reason, note)
+values ('<A>', '22222222-2222-2222-2222-222222222222', 'yaniltici', 'Fotoğraf başka hayvana ait');
+rollback;
+```
+
+```sql
+-- R1b) Aynı insert returning ile  → Beklenen: ERROR: permission denied for table reports
+--      (kullanıcının SELECT yetkisi yok; istemci insert'ten sonra .select() kullanmamalı)
+select set_config('request.jwt.claims', json_build_object('sub','<A>','role','authenticated')::text, true);
+set local role authenticated;
+insert into reports (reporter_id, listing_id, reason)
+values ('<A>', '22222222-2222-2222-2222-222222222222', 'yaniltici') returning id;
+rollback;
+```
+
+```sql
+-- R2) Aynı ilan ikinci kez  → Beklenen: ERROR: duplicate key value violates unique constraint "reports_reporter_listing_key" (23505)
+select set_config('request.jwt.claims', json_build_object('sub','<A>','role','authenticated')::text, true);
+set local role authenticated;
+insert into reports (reporter_id, listing_id, reason) values ('<A>', '22222222-2222-2222-2222-222222222222', 'yaniltici');
+insert into reports (reporter_id, listing_id, reason) values ('<A>', '22222222-2222-2222-2222-222222222222', 'uygunsuz_icerik');
+rollback;
+```
+
+```sql
+-- R3) Kendi ilanını şikayet  → Beklenen: ERROR: new row violates row-level security policy for table "reports"
+select set_config('request.jwt.claims', json_build_object('sub','<A>','role','authenticated')::text, true);
+set local role authenticated;
+insert into reports (reporter_id, listing_id, reason) values ('<A>', '11111111-1111-1111-1111-111111111111', 'yaniltici');
+rollback;
+```
+
+```sql
+-- R4) Başkası adına şikayet  → Beklenen: ERROR: new row violates row-level security policy for table "reports"
+select set_config('request.jwt.claims', json_build_object('sub','<A>','role','authenticated')::text, true);
+set local role authenticated;
+insert into reports (reporter_id, listing_id, reason) values ('<B>', '22222222-2222-2222-2222-222222222222', 'yaniltici');
+rollback;
+```
+
+```sql
+-- R5) Yayında olmayan (satılmış) ilan şikayet edilemez  → Beklenen: ERROR: new row violates row-level security policy for table "reports"
+update listings set status = 'sold' where id = '22222222-2222-2222-2222-222222222222';
+select set_config('request.jwt.claims', json_build_object('sub','<A>','role','authenticated')::text, true);
+set local role authenticated;
+insert into reports (reporter_id, listing_id, reason) values ('<A>', '22222222-2222-2222-2222-222222222222', 'yaniltici');
+rollback;
+```
+
+```sql
+-- R6) Geçersiz sebep  → Beklenen: ERROR: new row for relation "reports" violates check constraint "reports_reason_check"
+select set_config('request.jwt.claims', json_build_object('sub','<A>','role','authenticated')::text, true);
+set local role authenticated;
+insert into reports (reporter_id, listing_id, reason) values ('<A>', '22222222-2222-2222-2222-222222222222', 'baska');
+rollback;
+```
+
+```sql
+-- R7) 501 karakterlik not  → Beklenen: ERROR: new row for relation "reports" violates check constraint "reports_note_check"
+select set_config('request.jwt.claims', json_build_object('sub','<A>','role','authenticated')::text, true);
+set local role authenticated;
+insert into reports (reporter_id, listing_id, reason, note)
+values ('<A>', '22222222-2222-2222-2222-222222222222', 'yaniltici', repeat('x', 501));
+rollback;
+```
+
+```sql
+-- R8) "diger" notsuz ya da 4 karakterlik notla  → Beklenen: ERROR: new row for relation "reports" violates check constraint "reports_note_required_for_diger"
+select set_config('request.jwt.claims', json_build_object('sub','<A>','role','authenticated')::text, true);
+set local role authenticated;
+insert into reports (reporter_id, listing_id, reason, note)
+values ('<A>', '22222222-2222-2222-2222-222222222222', 'diger', 'abcd');
+rollback;
+```
+
+```sql
+-- R9) Kullanıcı şikayetleri okuyamaz, güncelleyemez, silemez  → Beklenen: her biri ERROR: permission denied for table reports
+--     (üç ifadeyi ayrı ayrı dene; ilk hata bloğu durdurur)
+insert into reports (reporter_id, listing_id, reason) values ('<A>', '22222222-2222-2222-2222-222222222222', 'yaniltici');  -- postgres rolüyle
+select set_config('request.jwt.claims', json_build_object('sub','<A>','role','authenticated')::text, true);
+set local role authenticated;
+select * from reports;
+-- update reports set status = 'actioned';
+-- delete from reports;
+rollback;
+```
+
+```sql
+-- R10) anon erişemez  → Beklenen: ERROR: permission denied for table reports
+set local role anon;
+insert into reports (reporter_id, listing_id, reason) values ('<A>', '22222222-2222-2222-2222-222222222222', 'yaniltici');
+rollback;
+```
+
+```sql
+-- R11) service_role okur; seller_id ve listing_title ilandan kopyalanmıştır, status = 'open'
+--      → Beklenen: 1 satır; seller_id = <B>, listing_title = 'B ilanı', status = 'open'
+select set_config('request.jwt.claims', json_build_object('sub','<A>','role','authenticated')::text, true);
+set local role authenticated;
+insert into reports (reporter_id, listing_id, reason) values ('<A>', '22222222-2222-2222-2222-222222222222', 'yaniltici');
+reset role;
+set local role service_role;
+select reporter_id, seller_id, listing_title, reason, status from reports;
+rollback;
+```
+
+```sql
+-- R12) İstemci kopya alanlarını ve status'u yazamaz  → Beklenen: her biri ERROR: permission denied for table reports
+--      (ifadeleri ayrı ayrı dene)
+select set_config('request.jwt.claims', json_build_object('sub','<A>','role','authenticated')::text, true);
+set local role authenticated;
+insert into reports (reporter_id, listing_id, reason, seller_id)
+values ('<A>', '22222222-2222-2222-2222-222222222222', 'yaniltici', '<A>');
+-- insert into reports (reporter_id, listing_id, reason, status) values ('<A>', '22222222-2222-2222-2222-222222222222', 'yaniltici', 'actioned');
+rollback;
+```
+
+```sql
+-- R13) İlan silinince rapor kalır (kanıt)  → Beklenen: listing_id = null, listing_title = 'B ilanı', seller_id = <B>
+insert into reports (reporter_id, listing_id, reason) values ('<A>', '22222222-2222-2222-2222-222222222222', 'yaniltici');  -- postgres rolüyle
+delete from listings where id = '22222222-2222-2222-2222-222222222222';
+select listing_id, listing_title, seller_id from reports;
+rollback;
+```
+
+```sql
+-- R14) Şikayetçi hesabı silinince rapor kalır, reporter_id null olur  → Beklenen: reporter_id = null, 1 satır
+--      (sahte kullanıcı C ile; C'nin profili auth.users silinince cascade gider)
+insert into reports (reporter_id, listing_id, reason)
+values ('33333333-3333-3333-3333-333333333333', '22222222-2222-2222-2222-222222222222', 'yaniltici');  -- postgres rolüyle
+delete from auth.users where id = '33333333-3333-3333-3333-333333333333';
+select reporter_id, listing_id from reports;
+rollback;
+```
+
+**Engelleme (blocks)**
+
+```sql
+-- B1) A, B'yi engeller  → Beklenen: INSERT 0 1
+select set_config('request.jwt.claims', json_build_object('sub','<A>','role','authenticated')::text, true);
+set local role authenticated;
+insert into blocks (blocker_id, blocked_id) values ('<A>', '<B>');
+rollback;
+```
+
+```sql
+-- B2) Kendini engelleme  → Beklenen: ERROR: new row for relation "blocks" violates check constraint "blocks_not_self"
+select set_config('request.jwt.claims', json_build_object('sub','<A>','role','authenticated')::text, true);
+set local role authenticated;
+insert into blocks (blocker_id, blocked_id) values ('<A>', '<A>');
+rollback;
+```
+
+```sql
+-- B3) Aynı çift ikinci kez  → Beklenen: ERROR: duplicate key value violates unique constraint "blocks_pkey" (23505)
+select set_config('request.jwt.claims', json_build_object('sub','<A>','role','authenticated')::text, true);
+set local role authenticated;
+insert into blocks (blocker_id, blocked_id) values ('<A>', '<B>');
+insert into blocks (blocker_id, blocked_id) values ('<A>', '<B>');
+rollback;
+```
+
+```sql
+-- B4) Başkası adına engelleme  → Beklenen: ERROR: new row violates row-level security policy for table "blocks"
+select set_config('request.jwt.claims', json_build_object('sub','<A>','role','authenticated')::text, true);
+set local role authenticated;
+insert into blocks (blocker_id, blocked_id) values ('<B>', '<A>');
+rollback;
+```
+
+```sql
+-- B5) Engellenen kişi (B), A'nın engellerini göremez ve silemez  → Beklenen: ikisi de 0 satır
+insert into blocks (blocker_id, blocked_id) values ('<A>', '<B>');  -- postgres rolüyle
+select set_config('request.jwt.claims', json_build_object('sub','<B>','role','authenticated')::text, true);
+set local role authenticated;
+select * from blocks;
+delete from blocks where blocker_id = '<A>' returning blocked_id;
+rollback;
+```
+
+```sql
+-- B6) A kendi engelini kaldırır; B kaldıramaz  → Beklenen: B için 0 satır, A için 1 satır
+insert into blocks (blocker_id, blocked_id) values ('<A>', '<B>');  -- postgres rolüyle
+select set_config('request.jwt.claims', json_build_object('sub','<B>','role','authenticated')::text, true);
+set local role authenticated;
+delete from blocks where blocker_id = '<A>' and blocked_id = '<B>' returning blocked_id;   -- 0 satır
+reset role;
+select set_config('request.jwt.claims', json_build_object('sub','<A>','role','authenticated')::text, true);
+set local role authenticated;
+delete from blocks where blocker_id = '<A>' and blocked_id = '<B>' returning blocked_id;   -- 1 satır
+rollback;
+```
+
+```sql
+-- B7) anon erişemez  → Beklenen: ERROR: permission denied for table blocks
+set local role anon;
+select * from blocks;
+rollback;
+```
+
+```sql
+-- B8) UPDATE ve created_at yazma kapalı  → Beklenen: her biri ERROR: permission denied for table blocks
+--     (ifadeleri ayrı ayrı dene)
+insert into blocks (blocker_id, blocked_id) values ('<A>', '<B>');  -- postgres rolüyle
+select set_config('request.jwt.claims', json_build_object('sub','<A>','role','authenticated')::text, true);
+set local role authenticated;
+update blocks set created_at = now() where blocker_id = '<A>';
+-- insert into blocks (blocker_id, blocked_id, created_at) values ('<A>', '33333333-3333-3333-3333-333333333333', now());
+rollback;
+```
+
+**Engelin ilan görünürlüğüne etkisi (restrictive politika)**
+
+```sql
+-- E1) A, B'yi engelleyince A, B'nin ilanını görmez; kendi ve C'nin ilanını görür. B ve C etkilenmez.
+--     → Beklenen: A için 2 satır (A ilanı, C ilanı) ve B ilanı id ile 0 satır;
+--       B için 3 satır (A, B, C ilanı); C için 3 satır
+insert into blocks (blocker_id, blocked_id) values ('<A>', '<B>');  -- postgres rolüyle
+select set_config('request.jwt.claims', json_build_object('sub','<A>','role','authenticated')::text, true);
+set local role authenticated;
+select title from listings where id in ('11111111-1111-1111-1111-111111111111','22222222-2222-2222-2222-222222222222','33333333-3333-3333-3333-333333333333') order by title;  -- A ilanı, C ilanı
+select title from listings where id = '22222222-2222-2222-2222-222222222222';  -- 0 satır
+reset role;
+select set_config('request.jwt.claims', json_build_object('sub','<B>','role','authenticated')::text, true);
+set local role authenticated;
+select title from listings where id in ('11111111-1111-1111-1111-111111111111','22222222-2222-2222-2222-222222222222','33333333-3333-3333-3333-333333333333') order by title;  -- 3 satır
+reset role;
+select set_config('request.jwt.claims', json_build_object('sub','33333333-3333-3333-3333-333333333333','role','authenticated')::text, true);
+set local role authenticated;
+select title from listings where id in ('11111111-1111-1111-1111-111111111111','22222222-2222-2222-2222-222222222222','33333333-3333-3333-3333-333333333333') order by title;  -- 3 satır
+rollback;
+```
+
+```sql
+-- E2) Engeli kaldırınca ilan geri gelir  → Beklenen: önce 0 satır, sonra 1 satır
+insert into blocks (blocker_id, blocked_id) values ('<A>', '<B>');  -- postgres rolüyle
+select set_config('request.jwt.claims', json_build_object('sub','<A>','role','authenticated')::text, true);
+set local role authenticated;
+select title from listings where id = '22222222-2222-2222-2222-222222222222';  -- 0 satır
+delete from blocks where blocker_id = '<A>' and blocked_id = '<B>';
+select title from listings where id = '22222222-2222-2222-2222-222222222222';  -- 1 satır
+rollback;
+```
+
+```sql
+-- E3) Engelliyken favoriye eklenemez  → Beklenen: ERROR: new row violates row-level security policy for table "favorites"
+insert into blocks (blocker_id, blocked_id) values ('<A>', '<B>');  -- postgres rolüyle
+select set_config('request.jwt.claims', json_build_object('sub','<A>','role','authenticated')::text, true);
+set local role authenticated;
+insert into favorites (user_id, listing_id) values ('<A>', '22222222-2222-2222-2222-222222222222');
+rollback;
+```
+
+```sql
+-- E4) Engelliyken ilan fotoğrafı da görünmez  → Beklenen: engelden önce 1 satır, sonra 0 satır
+insert into listing_images (listing_id, path, position) values ('22222222-2222-2222-2222-222222222222', '<B>/x.jpg', 0);  -- postgres rolüyle
+select set_config('request.jwt.claims', json_build_object('sub','<A>','role','authenticated')::text, true);
+set local role authenticated;
+select count(*) from listing_images where listing_id = '22222222-2222-2222-2222-222222222222';  -- 1
+insert into blocks (blocker_id, blocked_id) values ('<A>', '<B>');
+select count(*) from listing_images where listing_id = '22222222-2222-2222-2222-222222222222';  -- 0
+rollback;
+```
+
+```sql
+-- E5) Engelledikten sonra şikayet edilemez (bilinen sınırlama)
+--     → Beklenen: ERROR: new row violates row-level security policy for table "reports"
+insert into blocks (blocker_id, blocked_id) values ('<A>', '<B>');  -- postgres rolüyle
+select set_config('request.jwt.claims', json_build_object('sub','<A>','role','authenticated')::text, true);
+set local role authenticated;
+insert into reports (reporter_id, listing_id, reason) values ('<A>', '22222222-2222-2222-2222-222222222222', 'yaniltici');
+rollback;
+```
 
 ## Bilinen eksik
 - İlan silme akışı (`deleteListing`) önce ilanı `removed` yapar, sonra storage dosyalarını (tam kopya + thumb), sonra ilan satırını siler. Araya hata girerse ilan gizli "Kaldırıldı" olarak kalır ve tekrar silinebilir; yetim dosya bırakmaz. Kalan boşluk: uygulama silme akışı başlamadan, fotoğraf yükleme sırasında kapanırsa (oluşturma/düzenleme) yüklenmiş ama hiçbir satıra bağlanmamış dosyalar kalabilir; şimdilik temizleyen bir iş yok.

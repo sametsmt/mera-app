@@ -7,6 +7,7 @@ import { Button } from '@/components/Button';
 import { ContactActions } from '@/components/listing/ContactActions';
 import { FavoriteButton } from '@/components/listing/FavoriteButton';
 import { InfoRows } from '@/components/listing/InfoRows';
+import { ModerationActions } from '@/components/listing/ModerationActions';
 import { OwnerActions } from '@/components/listing/OwnerActions';
 import { PhotoGallery } from '@/components/listing/PhotoGallery';
 import { SellerCard } from '@/components/listing/SellerCard';
@@ -193,7 +194,15 @@ export default function ListingDetailScreen() {
               onDelete={() => confirmDelete(l.id)}
             />
           ) : (
-            <ContactActions phone={l.contact_phone} isOwn={false} />
+            <>
+              <ContactActions phone={l.contact_phone} isOwn={false} />
+              <ModerationActions
+                listingId={l.id}
+                sellerId={l.seller_id}
+                sellerName={l.profiles?.full_name ?? null}
+                onBlocked={goBack}
+              />
+            </>
           )}
         </View>
       </ScrollView>

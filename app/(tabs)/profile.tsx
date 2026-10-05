@@ -1,9 +1,11 @@
+import { Ionicons } from '@expo/vector-icons';
 import { useRouter, type Href } from 'expo-router';
 import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -14,6 +16,7 @@ import {
 import { Avatar } from '@/components/Avatar';
 import { Button } from '@/components/Button';
 import { confirmAction } from '@/lib/confirm';
+import { openSupportMail } from '@/lib/support';
 import { signOutAll } from '@/lib/socialAuth';
 import { useProfile } from '@/hooks/useProfile';
 import { colors, fontSize, radius, spacing } from '@/theme';
@@ -143,6 +146,14 @@ export default function ProfileScreen() {
         ) : null}
 
         <Button title="Kaydet" onPress={save} loading={saving} disabled={!dirty} />
+        <View style={styles.links}>
+          <Text style={styles.linksTitle}>Yasal ve destek</Text>
+          {/* typedRoutes tipleri dev server ile üretilir; yeni rotalar ilk başlatmaya kadar tipte yoktur. */}
+          <LinkRow label="Gizlilik Politikası" onPress={() => router.push('/legal/privacy' as Href)} />
+          <LinkRow label="Kullanım Koşulları" onPress={() => router.push('/legal/terms' as Href)} />
+          <LinkRow label="Bize ulaşın" onPress={openSupportMail} />
+        </View>
+
         <Button title="Çıkış Yap" variant="danger" onPress={logout} style={styles.logout} />
 
         <View style={styles.danger}>
@@ -158,6 +169,15 @@ export default function ProfileScreen() {
         </View>
       </ScrollView>
     </KeyboardAvoidingView>
+  );
+}
+
+function LinkRow({ label, onPress }: { label: string; onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="link" onPress={onPress} style={styles.linkRow}>
+      <Text style={styles.linkText}>{label}</Text>
+      <Ionicons name="chevron-forward" size={20} color={colors.textMuted} />
+    </Pressable>
   );
 }
 
@@ -223,6 +243,20 @@ const styles = StyleSheet.create({
   error: { fontSize: fontSize.md, color: colors.danger, textAlign: 'center' },
   retry: { alignSelf: 'stretch', marginTop: spacing.md },
   logout: { marginTop: spacing.md },
+  links: { marginTop: spacing.md, gap: spacing.xs },
+  linksTitle: { fontSize: fontSize.sm, fontWeight: '600', color: colors.textMuted },
+  linkRow: {
+    minHeight: 48,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: spacing.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.md,
+    backgroundColor: colors.white,
+  },
+  linkText: { fontSize: fontSize.md, color: colors.text },
   danger: {
     marginTop: spacing.xl,
     gap: spacing.sm,

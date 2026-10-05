@@ -19,11 +19,12 @@ MERA: Türkiye'de büyükbaş / küçükbaş / kanatlı hayvan alım-satım mobi
 | 3A Feed'de arama ve filtre | Tamam (sözlü doğrulama) | Başlık araması, il, fiyat aralığı; migration yok. Samet simülatörde elle denedi, çalıştı (sözlü bildirim). Kod düzeyinde ayrıca denenmeyenler: PostgREST'te `*` davranışı (Riskler 13), büyük veride arama performansı (Riskler 12) |
 | 3B Favori | Kod yazıldı; 0005 Supabase'de uygulandı (kullanıcı bildirdi); testler ve UI doğrulanmadı | `0005_favorites.sql` (yeni tablo `favorites`), kalp düğmesi (kart + detay), Favorilerim ekranı. Hiçbir parçası doğrulanmış sayılmaz; yalnızca `tsc` çalıştırıldı |
 | 4A-1 Şikayet ve kullanıcı engelleme | 0006 Supabase'de uygulandı ve doğrulandı (Samet bildirdi); arayüzün denendiği bildirilmedi | `0006_reports_blocks.sql`: `reports`, `blocks`, `listings` üzerinde restrictive select politikası. Detayda "Şikayet et" / "Satıcıyı engelle", Profil > Engellediklerim. Arayüz ekranları (şikayet sayfası, engelle, Engellediklerim) için doğrulama bildirilmedi |
-| 4A-2 Hesap silme | Kod yazıldı; **0007 uygulanmadı; testler çalıştırılmadı; UI denenmedi** | `0007_delete_account.sql`: `delete_my_account()`; `src/lib/account.ts`; Profil > Hesabı sil, `app/delete-account.tsx`. Apple token iptali eksik (mağaza öncesi) |
-| 4 (kalan) Mesajlaşma, SMS doğrulama, Gizlilik Politikası ve Kullanım Koşulları (4A-3) | Yok | Mesajlar sekmesi `ComingSoon`, "Mesaj Gönder" butonu pasif |
+| 4A-2 Hesap silme | 0007 Supabase'de uygulandı ve doğrulandı; hesap silme akışı simülatörde elle denendi (Samet bildirdi) | `0007_delete_account.sql`: `delete_my_account()`; `src/lib/account.ts`; Profil > Hesabı sil, `app/delete-account.tsx`. Apple token iptali eksik (mağaza öncesi) |
+| 4A-3 Kullanım Koşulları, Gizlilik Politikası, iletişim | Kod yazıldı; **UI denenmedi** | `app/legal/terms.tsx`, `app/legal/privacy.tsx`, yapılandırma `src/constants/legal.ts` (**yer tutucular dolu değil**), metinler `src/constants/legalTexts.ts`. Giriş ekranından ve Profil > Yasal ve destek'ten açılır. Hukuki inceleme yapılmadı. Bkz. "Mağaza gönderim kontrol listesi" |
+| 4 (kalan) Mesajlaşma, SMS doğrulama | Yok | Mesajlar sekmesi `ComingSoon`, "Mesaj Gönder" butonu pasif |
 | 5 Admin paneli, AI ön moderasyon | Yok | `pending`/`rejected` status DB'de hazır, kullanan kod yok |
 
-Migration'lar 0001–0004 uzak Supabase'de uygulanmıştır; 0005 uygulandı (kullanıcı bildirdi; testleri ve UI doğrulanmadı); 0006 uygulandı ve doğrulandı (Samet bildirdi); **0007 henüz uygulanmadı** (0004: Samet uygulandığını ve testlerin geçtiğini bildirdi). 3A yeni migration gerektirmez.
+Migration'lar 0001–0004 uzak Supabase'de uygulanmıştır; 0005 uygulandı (kullanıcı bildirdi; testleri ve UI doğrulanmadı); 0006 uygulandı ve doğrulandı (Samet bildirdi); 0007 uygulandı ve doğrulandı (Samet bildirdi) (0004: Samet uygulandığını ve testlerin geçtiğini bildirdi). 3A yeni migration gerektirmez.
 
 **Hiç doğrulanmamış alanlar:** (a) B kullanıcısının oturumuyla A'nın Storage dosyasını silme denemesi, (b) Apple ile giriş, (c) Android'de herhangi bir şey.
 
@@ -68,14 +69,17 @@ app/                      Expo Router rotaları
   favorites.tsx           Favorilerim
   blocked-users.tsx       Engellediklerim
   delete-account.tsx      Hesabı sil
+  legal/terms.tsx         Kullanım Koşulları (oturum açıkken ve kapalıyken erişilir)
+  legal/privacy.tsx       Gizlilik Politikası (aynı)
 src/
   providers/              AuthProvider (session + loading), FavoritesProvider (favori ilan kimlikleri, iyimser toggle)
   hooks/                  useListingFeed, useProfile, useReferenceData
-  lib/                    supabase, socialAuth(.native/.types), listings, favorites, moderation, account, listingForm, listingStatus, escapeLike, format, confirm
+  lib/                    supabase, socialAuth(.native/.types), listings, favorites, moderation, account, support, listingForm, listingStatus, escapeLike, format, confirm
   components/             Button, Avatar, ComingSoon, AppleSignInButton(.native)
   components/listing/     ListingForm (ilan ver + düzenle ortak formu), OwnerActions, StatusBadge,
                           ListingCard (ownerView seçeneği, kalp), FavoriteButton, ModerationActions, ReportSheet, FeedFilterSheet, PhotoStrip (sıralama), PhotoGallery ve diğerleri
   constants/turkeyCities  81 il
+  constants/legal.ts      yasal yapılandırma (yer tutucular!); constants/legalTexts.ts: politika ve koşul metinleri
   theme/, types/database.ts (elle yazılmış tipler, generate edilmemiş; Functions: renew_listing)
 supabase/migrations/      0001–0007 (+ README_MIGRATIONS.md: her migration + RLS test SQL'leri)
 ```
@@ -94,7 +98,7 @@ Platform ayrımı: `socialAuth.ts` / `AppleSignInButton.tsx` web sürümü (devr
 | `0004_listing_management.sql` | `listings_guard()` sıkılaştırıldı (aşağıda). `renew_listing(uuid)` RPC: security definer; yalnızca sahibi, `active` ve süresi dolmuş/kalan ≤ 7 gün; yeni süre `expires_at = default`; `execute` yalnız `authenticated`. |
 | `0005_favorites.sql` | `favorites(user_id, listing_id, created_at)`; bileşik birincil anahtar; `profiles` ve `listings` silinince cascade. RLS: kendi satırını okur/siler; ekleme yalnızca kendi adına ve yalnızca başkasının yayındaki (active, süresi dolmamış) ilanı için. **Uygulanmadı.** |
 | `0006_reports_blocks.sql` | `blocks(blocker_id, blocked_id)` (bileşik anahtar, kendini engelleme `check`, cascade). `listings` üzerinde yeni **restrictive** select politikası `listings_hide_blocked_sellers`: engellenen satıcının ilanları engelleyene görünmez (mevcut politikalara dokunmaz). `reports(reporter_id, listing_id, seller_id, listing_title, reason, note, status, created_at)`: `unique(reporter_id, listing_id)`, sebep/not/durum `check`'leri, `reports_fill_snapshot()` (security definer) ilandan kopya doldurur. Kullanıcı reports'u okuyamaz, yalnız `service_role`. **Uygulandı ve doğrulandı (Samet bildirdi).** |
-| `0007_delete_account.sql` | `delete_my_account()` (argümansız, `security definer`, `search_path = ''`): çağıranın `auth.users` satırını siler; cascade profili, ilanları, fotoğraf satırlarını, favorileri ve iki yönlü engelleri götürür; şikayetler `set null` ile kalır (kanıt kopyası durur). `execute` yalnız `authenticated`. **Uygulanmadı.** |
+| `0007_delete_account.sql` | `delete_my_account()` (argümansız, `security definer`, `search_path = ''`): çağıranın `auth.users` satırını siler; cascade profili, ilanları, fotoğraf satırlarını, favorileri ve iki yönlü engelleri götürür; şikayetler `set null` ile kalır (kanıt kopyası durur). `execute` yalnız `authenticated`. **Uygulandı ve doğrulandı (Samet bildirdi).** |
 
 Trigger'lar:
 - `listings_guard` (0004 sonrası): animal_class/breed kategoriyle tutarlı olmalı. INSERT yalnızca `active`. UPDATE'te `seller_id` ve `created_at` değişmez. İstemci yalnızca `active/sold/removed` yapabilir. Açık geçişler: `active→sold`, `sold→active`, `active→removed`. `removed` son durumdur (kullanıcıdan değişmez). `pending`/`rejected` ilan istemciden hiç güncellenemez (DELETE serbest); Aşama 5'te bu kontrole admin kolu eklenecek (migration'da TODO). Muafiyet yalnızca `service_role`.
@@ -175,12 +179,19 @@ Ekranlar: `listing/[id].tsx` (butonlar `OwnerActions`), `listing/edit/[id].tsx`.
 - **Favoriler:** engellenen satıcının favorilediğin ilanları gizlenir, satırlar silinmez; engel kalkınca geri gelir.
 - **Sınırlama:** engelledikten sonra ilan görünmez olduğundan o satıcının ilanı şikayet edilemez.
 
-### Hesap silme (4A-2, kod yazıldı; 0007 uygulanmadı, testler çalıştırılmadı, UI denenmedi)
+### Hesap silme (4A-2; 0007 uygulandı ve doğrulandı, akış simülatörde elle denendi (Samet bildirdi))
 
 - **Ekran:** Profil sekmesinin altında "Tehlikeli alan" > "Hesabı sil" → `app/delete-account.tsx`. Ne silineceği yazılı ("Hesabınız, ilanlarınız, fotoğraflarınız, favorileriniz ve engelleriniz kalıcı olarak silinir. Şikayet kayıtları güvenlik amacıyla saklanır."), kullanıcı **SİL** yazar ("SİL", "SIL", "sil" kabul; İ/ı/I/i aynı sayılır, `isDeleteConfirmed`), eşleşene kadar buton pasif. İşlem sürerken adım yazısı gösterilir, buton yükleniyor, çift gönderim engelli, `usePreventRemove` ile ekrandan çıkış engelli (hata olursa kilit kalkar).
 - **Akış (`src/lib/account.ts`, `deleteMyAccount`):** (a) `active`/`sold` ilanları `removed` yap (hata olursa dur); (b) `{uid}/` ve `{uid}/thumbs/` altındaki tüm dosyaları önce topla (sayfalı `list`), sonra 100'erli sil (hata olursa dur; silinen sayı istenenden azsa `console.warn`); (c) `delete_my_account()` RPC; (d) `signOutAll()` ve yedek `signOut({ scope: 'local' })`. (a) ya da (b) hata verirse hesap silinmez ve yeniden denenebilir. Giriş ekranına dönüş `AuthProvider` oturum değişimiyle.
 - **Veritabanı (0007):** `delete_my_account()` yalnızca `auth.users` satırını siler; cascade profili, ilanları, `listing_images` satırlarını, favorileri (iki yönde) ve engelleri (iki yönde) götürür; `reports` satırları `set null` ile kalır, `seller_id` ve `listing_title` kopyası durur. Argümansızdır: başkasının hesabını silmenin yolu yoktur.
 - **Oturum değişince durum:** `FavoritesProvider` `userId` değişince sıfırlanıyor (kod okuması); engel için ayrı oturum durumu yok; `(tabs)` oturum kalkınca unmount olur. Çalıştırılarak doğrulanmadı.
+
+### Yasal metinler ve iletişim (4A-3, kod yazıldı; UI denenmedi)
+
+- **Yapılandırma (`src/constants/legal.ts`):** `SUPPORT_EMAIL`, `VERI_SORUMLUSU`, `VERI_SORUMLUSU_ADRES`, `VERI_SAKLAMA_ULKESI`, `POLICY_VERSION`, `POLICY_DATE`; hepsi şimdilik `TODO_DOLDUR`. Ekranlarda `[TODO_DOLDUR]` görünür; hiçbir alana tahmini değer yazılmadı. Geliştirme modunda (`__DEV__`) dosya yüklenince kalan yer tutucular `console.warn` ile listelenir (başlangıçta değil, dosyayı içe aktaran ilk ekranda).
+- **Ekranlar:** `app/legal/terms.tsx`, `app/legal/privacy.tsx` (ortak `LegalDocument`: kaydırılabilir düz metin, sürüm/tarih satırı). `_layout.tsx`'te iki `Stack.Protected` grubunun **dışında** kayıtlı: oturum açıkken de kapalıyken de açılır; oturumsuz kullanıcı geri gidince giriş ekranına döner. Giriş ekranındaki "Kullanım Koşulları" ve "Gizlilik Politikası" artık dokunulabilir bağlantılardır. Profil sekmesinde "Yasal ve destek": Gizlilik Politikası, Kullanım Koşulları, Bize ulaşın.
+- **Bize ulaşın (`src/lib/support.ts`):** `SUPPORT_EMAIL` yer tutucuyken "İletişim adresi henüz tanımlı değil." uyarısı; doluysa doğrudan `mailto:` açılır (`canOpenURL` kullanılmaz: iOS'ta native izin ister), açılamazsa adresi gösteren uyarı.
+- **Metin içeriği koddan ve şemadan çıkarıldı** (veri türleri, görünürlük, cihaz depolaması, hizmet sağlayıcılar, saklama/silme). Doğrulanamayan olgular metne yazılmadı (bkz. kontrol listesi). Metin yeni veri türü, hizmet sağlayıcı ya da SDK eklendiğinde güncellenmelidir.
 
 ## 8. Feed ve sayfalama
 
@@ -196,9 +207,9 @@ Ekranlar: `listing/[id].tsx` (butonlar `OwnerActions`), `listing/edit/[id].tsx`.
 
 ## 9. Bilinen eksikler
 
-- **Mağazaya göndermeden önce (açık):** hesap silinirken Apple (Sign in with Apple) token iptali yok; Apple Developer hesabı olmadığı için test edilemiyor. Gizlilik Politikası ve Kullanım Koşulları bağlantıları da yok (4A-3).
+- **Mağazaya göndermeden önce (açık):** hesap silinirken Apple (Sign in with Apple) token iptali yok; Apple Developer hesabı olmadığı için test edilemiyor. Kullanım Koşulları ve Gizlilik Politikası için bkz. "Mağaza gönderim kontrol listesi".
 - Şikayetleri okuyacak/işleyecek admin arayüzü yok (Aşama 5); şikayetler yalnız `service_role` ile okunur. Engel tek yönlüdür. Favorilerim en yeni 100 favoriyi gösterir, sayfalama yok. Arama yalnızca başlıkta; ilçe, ırk, hayvan sınıfı filtresi yok. Mesajlaşma, SMS telefon doğrulama, şikayet/engelle, hesap silme yok. Admin/moderasyon yok.
-- Kullanım Koşulları / Gizlilik Politikası giriş ekranında düz metin, bağlantı yok.
+- Kullanım Koşulları ve Gizlilik Politikası ekranları var (4A-3) ama yer tutucular dolu değil ve hukuki inceleme yapılmadı; uygulama içinden bir kullanıcının "hesap kapatma / ilan kaldırma" yönetimi (hakkın beyanı) için arayüz yok.
 - Test altyapısı yok (birim/e2e). 2D UI ve 3A elle denendi (Samet, sözlü bildirim); RLS testleri elle (SQL: `README_MIGRATIONS.md`).
 - **Doğrulanmamış kalemler:** (a) B kullanıcısının oturumuyla A'nın Storage dosyasını silme denemesi (ikinci hesap gerekiyor; SQL ile test edilemez, `README_MIGRATIONS.md` Storage notu), (b) Apple ile giriş, (c) Android'de herhangi bir şey.
 - `database.ts` tipleri elle yazılı; şema değişince kayma riski.
@@ -237,7 +248,7 @@ Açık:
 26. **Restrictive politika maliyeti:** her `listings` okumasında `blocks` anahtarında bir indeks araması; ölçülmedi, büyük ölçekte izlenmeli.
 27. **Engel tek yönlü:** engellenen kişi engelleyenin ilanlarını görür; engelleyen kişi engellenenin ilanlarını göremez. Mesajlaşma gelince (4B) gözden geçirilecek.
 28. **Şikayet kayıtlarında kişisel veri:** `reporter_id` hesap silinince `null` olur ama not metni ve ilan başlığı kopyası kalır.
-29. **Hesap silme doğrulanmadı.** 0007 uygulanmadı, test çalıştırılmadı, UI denenmedi.
+29. **Hesap silme:** 0007 uygulandı ve doğrulandı, akış simülatörde elle denendi (Samet bildirdi); gerçek cihaz ve Android denenmedi.
 30. **Apple token iptali yok:** Sign in with Apple ile açılmış hesap silinince Apple tarafındaki yetki iptal edilmiyor. Mağaza inceleme riski; mağazaya göndermeden önce yapılmalı (Apple Developer hesabı gerekir).
 31. **Hata penceresi:** dosyalar silindikten sonra RPC düşerse dosyalar gitmiş, hesap duruyor (ilanlar zaten `removed`). Yeniden denemek güvenli; ama araya uygulama kapanırsa kullanıcı görselsiz `removed` ilanlarla kalır.
 32. **`removed` kalıcı:** hesap silme akışı yarıda kalırsa ilanlar `removed` kalır ve geri alınamaz (guard `removed`'ı son durum yapar).
@@ -250,3 +261,15 @@ Açık:
 - Silinen ilanın storage dosyaları artık siliniyor (tam + thumb).
 - Feed `select('*')` ve listede `contact_phone` kaldırıldı; ilan fotoğrafı zorunlu; `silentRefresh` silinen/satılanı çıkarır.
 - `isSupabaseConfigured` (ölü kod) kaldırıldı; `lint` betiği kaldırıldı (eslint kurulu değildi); `SETUP.md`, `README.md`, `README_MIGRATIONS.md` güncellendi.
+
+## 11. Mağaza gönderim kontrol listesi
+
+Mağazaya göndermeden önce (hiçbiri yapılmadı):
+1. **Yer tutucuları doldur** (`src/constants/legal.ts`): `SUPPORT_EMAIL`, `VERI_SORUMLUSU`, `VERI_SORUMLUSU_ADRES`, `VERI_SAKLAMA_ULKESI` (Supabase panelinden doğrulanmalı, tahmin edilmemeli), `POLICY_VERSION`, `POLICY_DATE`.
+2. **Hukuki inceleme:** Gizlilik Politikası ve Kullanım Koşulları metinleri bir hukukçu tarafından gözden geçirilmeli (metinde "taslak" notu yok; kullanıcıya görünür değil). Özellikle ilanı kaldırma ve hesabı kapatma hakkı beyanı, sorumluluk sınırı, KVKK ifadeleri. Bu hak için uygulama içi bir yönetim arayüzü henüz yok.
+3. **Herkese açık gizlilik politikası URL'si:** mağaza kaydı bir web adresi ister; şu an politika yalnızca uygulama içinde.
+4. **Apple token iptali:** hesap silinirken Sign in with Apple yetkisinin iptali yok (Apple Developer hesabı gerekir).
+5. **Mağaza gizlilik formları:** App Store gizlilik etiketleri ve Google Play veri güvenliği formu henüz doldurulmadı (toplanan veriler `Gizlilik Politikası`ndaki listeyle tutarlı olmalı).
+6. **Doğrulanmayan içerik kalemleri** (metne yazılmadı, doğrulanınca eklenmeli): Supabase proje bölgesi ve yurt dışı aktarım, sunucu günlüğü / IP / yedek saklama süreleri, fotoğraf üstverisinin (ör. konum) yeniden kodlamada silinip silinmediği, yaş sınırı, şikayetlerin kim tarafından ve ne zaman incelendiği, çıkışta oturum bilgilerinin cihazdan kaldırıldığı (kütüphane davranışından çıkarım, denenmedi).
+7. **Politikayı güncel tut:** yeni bir SDK (analitik, reklam, çökme raporu), yeni veri türü (telefon doğrulama, mesajlaşma) ya da hizmet sağlayıcı eklenince metin güncellenmeli. Metin şu an "reklam, analitik ya da çökme raporlama hizmeti kullanılmamaktadır" der (bağımlılık taramasına dayanır).
+

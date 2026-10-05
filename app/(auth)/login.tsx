@@ -1,3 +1,4 @@
+import { useRouter, type Href } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -16,6 +17,7 @@ import { colors, fontSize, radius, spacing } from '@/theme';
 type Provider = 'google' | 'apple';
 
 export default function LoginScreen() {
+  const router = useRouter();
   const insets = useSafeAreaInsets();
   const [busy, setBusy] = useState<Provider | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -80,8 +82,19 @@ export default function LoginScreen() {
       </View>
 
       <Text style={styles.legal}>
-        Devam ederek <Text style={styles.link}>Kullanım Koşulları</Text> ve{' '}
-        <Text style={styles.link}>Gizlilik Politikası</Text>'nı kabul etmiş olursunuz.
+        Devam ederek{' '}
+        <Text
+          style={styles.link}
+          accessibilityRole="link"
+          // typedRoutes tipleri dev server ile üretilir; yeni rotalar ilk başlatmaya kadar tipte yoktur.
+          onPress={() => router.push('/legal/terms' as Href)}>
+          Kullanım Koşulları
+        </Text>{' '}
+        ve{' '}
+        <Text style={styles.link} accessibilityRole="link" onPress={() => router.push('/legal/privacy' as Href)}>
+          Gizlilik Politikası
+        </Text>
+        'nı kabul etmiş olursunuz.
       </Text>
     </ScrollView>
   );

@@ -50,6 +50,15 @@ function RootNavigator() {
       <Stack.Protected guard={!session}>
         <Stack.Screen name="(auth)" />
       </Stack.Protected>
+      {/* Yasal ekranlar koruma gruplarının dışında: oturum açıkken de kapalıyken de açılır. */}
+      <Stack.Screen
+        name="legal/terms"
+        options={{ headerShown: true, title: 'Kullanım Koşulları', headerShadowVisible: false }}
+      />
+      <Stack.Screen
+        name="legal/privacy"
+        options={{ headerShown: true, title: 'Gizlilik Politikası', headerShadowVisible: false }}
+      />
     </Stack>
   );
 }

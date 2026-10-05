@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { FlatList, StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '@/components/Button';
+import { EmptyState } from '@/components/EmptyState';
 import { CARD_GAP } from '@/components/listing/ListingCard';
 import { ListingCardCompact } from '@/components/listing/ListingCardCompact';
 import { ListingSkeleton } from '@/components/listing/ListingSkeleton';
@@ -95,11 +96,12 @@ export default function FavoritesScreen() {
 
   if (state.items.length === 0) {
     return (
-      <View style={styles.center}>
-        <Text style={styles.emptyTitle}>Henüz favori ilanınız yok</Text>
-        <Text style={styles.muted}>Beğendiğiniz ilanlardaki kalbe dokunarak buraya ekleyin.</Text>
-        <Button title="İlanlara Göz At" onPress={() => router.navigate('/')} style={styles.action} />
-      </View>
+      <EmptyState
+        icon="heart-outline"
+        title="Henüz favori ilanın yok"
+        text="Beğendiğin ilanları kalp simgesine dokunarak buraya ekleyebilirsin.">
+        <Button title="İlanlara Göz At" variant="outlinePrimary" onPress={() => router.navigate('/')} style={styles.action} />
+      </EmptyState>
     );
   }
 
@@ -133,8 +135,6 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     backgroundColor: colors.background,
   },
-  emptyTitle: { fontSize: fontSize.lg, fontWeight: '700', color: colors.text, textAlign: 'center' },
-  muted: { fontSize: fontSize.md, color: colors.textMuted, textAlign: 'center' },
   errorText: { fontSize: fontSize.md, color: colors.danger, textAlign: 'center' },
   action: { alignSelf: 'stretch', marginTop: spacing.md },
   limitNote: { fontSize: fontSize.sm, color: colors.textMuted, textAlign: 'center', paddingTop: spacing.md },

@@ -302,6 +302,7 @@ Ekranlar: `listing/[id].tsx` (butonlar `OwnerActions`), `listing/edit/[id].tsx`.
 ### Ana Sayfa kategori kartları (UI, kod yazıldı; UI denenmedi)
 - `CategoryChips` → `src/components/listing/CategoryCards.tsx`: arama kutusunun altında 3 eşit kart (yükseklik 84, yarıçap 16, boşluk 8), `cover` görsel (`category-*.jpg`: kaynaktan hayvan etrafına 4:3 ÖNCEDEN kırpılmış, 600×450, JPEG %80, ~70-80 KB; görsel `categories.slug`'a göre: `buyukbas`, `kucukbas`, `kanatli`, 0002 migration'ında doğrulandı), alttan `FadeScrim`, beyaz kalın ad, sağ altta yeşil ok. "Tümü" kalktı: seçili karta tekrar dokununca seçim kalkar (`noneValue = ALL`). Seçili kart: 3 px yeşil çerçeve + sol üstte yeşil onay işareti. `index.tsx` state/sorgu mantığı, `hasCriteria` ve "Sana en yakın ilanlar" koşulu değişmedi.
 - Orijinaller `assets/_kaynak/` altında; `assets/CREDITS.md` güncellendi.
+- **Görsel boyut tuzağı (düzeltildi):** `require` ile gelen görselde React Native stilin başına görselin kendi `width/height` değerini ekler (`Image.ios.js`); `StyleSheet.absoluteFill` kapsayıcıyı doldurmaz, görsel kendi piksel boyutunda çizilip kırpılır. Kapsayıcıyı dolduran `require` görselleri `src/constants/imageStyles.ts` içindeki `fillImage` stilini kullanır (kategori kartları, tanıtım slayt 1/3, konum şeridi). `{ uri }` ile gelen uzak görseller etkilenmez.
 
 ## 8. Feed ve sayfalama
 

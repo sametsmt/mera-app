@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Image, Pressable, StyleSheet, Text, View, type ImageSourcePropType } from 'react-native';
 
 import { FadeScrim } from '@/components/onboarding/FadeScrim';
+import { fillImage } from '@/constants/imageStyles';
 import { colors, radius, spacing } from '@/theme';
 
 type Category = { id: number; name: string; slug: string };
@@ -40,7 +41,7 @@ export function CategoryCards({ categories, selected, noneValue, onSelect }: Pro
             onPress={() => onSelect(active ? noneValue : c.id)}
             style={styles.card}>
             {image ? (
-              <Image source={image} style={StyleSheet.absoluteFill} resizeMode="cover" accessible={false} />
+              <Image source={image} style={fillImage} resizeMode="cover" accessible={false} />
             ) : null}
             <FadeScrim edge="bottom" height="75%" peak={0.65} />
             <Text style={styles.label} numberOfLines={1} adjustsFontSizeToFit>

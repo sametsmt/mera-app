@@ -3,6 +3,7 @@ import { Image, StyleSheet, Text, View, type TextStyle } from 'react-native';
 
 import { BrandLogo } from '@/components/brand/BrandLogo';
 import { FadeScrim } from '@/components/onboarding/FadeScrim';
+import { fillImage } from '@/constants/imageStyles';
 import { ONBOARDING_IMAGES, TEMP_ART_EMOJI } from '@/constants/onboardingImages';
 import { colors, fontSize, radius, spacing } from '@/theme';
 
@@ -34,7 +35,7 @@ export function SlideOne({ width, height, topInset, bottomInset }: SlideProps) {
   const image = ONBOARDING_IMAGES.slide1;
   return (
     <View style={{ width, height, backgroundColor: colors.forestDeep }}>
-      <Image source={image} style={StyleSheet.absoluteFill} resizeMode="cover" accessible={false} />
+      <Image source={image} style={fillImage} resizeMode="cover" accessible={false} />
       {/* Üstte açık sis: yeşil MERA yazısı gökyüzünde okunur kalsın. Altta koyu geçiş: beyaz metin için. */}
       <FadeScrim edge="top" height={topInset + 190} peak={0.6} hold={0.6} rgb="255,255,255" />
       <FadeScrim edge="bottom" height="62%" peak={0.55} hold={0.6} />
@@ -118,7 +119,7 @@ export function SlideThree({ width, height, topInset, bottomInset }: SlideProps)
   const image = ONBOARDING_IMAGES.slide3;
   return (
     <View style={{ width, height, backgroundColor: colors.forestDeep }}>
-      <Image source={image} style={StyleSheet.absoluteFill} resizeMode="cover" accessible={false} />
+      <Image source={image} style={fillImage} resizeMode="cover" accessible={false} />
       {/* Metin üstte: üstten aşağı koyu geçiş. Ara/WhatsApp haplarının altına hafif alt geçiş. */}
       <FadeScrim edge="top" height={topInset + 330} peak={0.6} hold={0.7} />
       <FadeScrim edge="bottom" height="38%" peak={0.3} hold={0.4} />

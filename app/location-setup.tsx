@@ -16,6 +16,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/Button';
 import { FadeScrim } from '@/components/onboarding/FadeScrim';
+import { fillImage } from '@/constants/imageStyles';
 import { LocationPicker } from '@/components/location/LocationPicker';
 import { isValidLocation } from '@/constants/turkeyDistricts';
 import { confirmAction } from '@/lib/confirm';
@@ -107,7 +108,7 @@ export default function LocationSetupScreen() {
 
         {showStrip ? (
           <View style={[styles.strip, { height: stripHeight + insets.bottom }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-            <Image source={require('../assets/images/location-farm.jpg')} style={StyleSheet.absoluteFill} resizeMode="cover" accessible={false} />
+            <Image source={require('../assets/images/location-farm.jpg')} style={fillImage} resizeMode="cover" accessible={false} />
             <FadeScrim edge="top" height="45%" peak={0.98} rgb="255,255,255" />
           </View>
         ) : null}

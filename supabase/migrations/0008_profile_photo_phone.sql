@@ -79,7 +79,10 @@ create policy "profile_private_update_own"
 revoke all on table public.profile_private from anon, authenticated;
 grant select (user_id, phone, show_phone) on table public.profile_private to authenticated;
 grant insert (user_id, phone, show_phone) on table public.profile_private to authenticated;
-grant update (phone, show_phone) on table public.profile_private to authenticated;
+-- user_id de UPDATE listesinde: PostgREST upsert (on conflict do update) SET listesine user_id'yi de koyar; yetki
+-- olmazsa ikinci kayıtta permission denied olur. Güvenlik with check (user_id = auth.uid()) ile korunur: başkasının
+-- user_id'sine yazmak ya da satırı başkasına taşımak reddedilir.
+grant update (user_id, phone, show_phone) on table public.profile_private to authenticated;
 
 ------------------------------------------------------------------------------
 -- 3. get_listing_phone

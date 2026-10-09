@@ -741,7 +741,7 @@ $$;
 
 ## 0008_profile_photo_phone.sql
 - **`profiles` kolon düzeyi SELECT:** tablo düzeyi `select` geri alınır; okunabilir kolonlar `id, full_name, avatar_url, account_type, city, district, created_at, updated_at`. Eski `phone` / `phone_verified` kolonları (0001'den kalma, hep null) ve ileride eklenecek kolonlar herkese açık olmaz. **İstemci `select('*')` kullanamaz** (izin hatası); `useProfile` açık kolon listesi kullanır. UPDATE yetkisi (`full_name, avatar_url, city, district`) değişmedi.
-- **`profile_private (user_id, phone, show_phone, updated_at)`:** numara ve "ilanlarımda göster" bayrağı. RLS: select/insert/update yalnızca sahibi. DELETE yok (hesap silinince cascade). `phone` normalize `05XXXXXXXXX` (check), numarasız `show_phone = true` olamaz (check). Doğrulama yok (SMS yok). Kolon yetkileri: select/insert `(user_id, phone, show_phone)`, update `(phone, show_phone)`. anon/public yok.
+- **`profile_private (user_id, phone, show_phone, updated_at)`:** numara ve "ilanlarımda göster" bayrağı. RLS: select/insert/update yalnızca sahibi. DELETE yok (hesap silinince cascade). `phone` normalize `05XXXXXXXXX` (check), numarasız `show_phone = true` olamaz (check). Doğrulama yok (SMS yok). Kolon yetkileri: select/insert/update `(user_id, phone, show_phone)` (update'te user_id PostgREST upsert'in `on conflict do update` SET listesi için gerekli; güvenlik `with check (user_id = auth.uid())` ile). anon/public yok.
 - **`get_listing_phone(p_listing_id uuid) returns text`:** `security definer`, `set search_path = ''`. Numarayı yalnızca `show_phone = true` ve numara doluysa döndürür; ilan aktif ve süresi dolmamış ya da çağıranın kendi ilanı olmalı; engelleme **iki yönlü**: çağıran satıcıyı engellemişse YA DA satıcı çağıranı engellemişse `null` (ilan görünürlük politikasından bilerek daha sıkı, o politikaya dokunulmaz). Aksi halde `null` (varlık/sahip/engel bilgisi sızmaz). Oturumsuz çağrı `Oturum gerekli` (42501). `execute` yalnızca `authenticated`.
 - **`avatars` bucket:** public okuma, 1 MB, jpeg/png/webp. Yazma/silme yalnızca `{auth.uid()}/...`. UPDATE policy yok (her yükleme yeni dosya). Eski dosyayı istemci siler; hesap silinirken `src/lib/account.ts` `avatars/{uid}` klasörünü de siler.
 - **Mevcut kullanıcılar:** `profile_private` boş başlar (satır yok = numara yok, gösterim kapalı). Uygulama ilk kayıtta `upsert` eder. Davranış: `show_phone` kapalıyken ya da satır yokken ilan detayı eski `listings.contact_phone`'a düşer (varsa o numara görünmeye devam eder).
@@ -829,10 +829,37 @@ begin
   if not v_ok then raise exception 'TEST BAŞARISIZ: numarasız show_phone=true kabul edildi'; end if;
   v_ok := false;
   begin
-    update profile_private set user_id = v_a where user_id = v_b;   -- user_id kolon yetkisi yok
+    update profile_private set user_id = v_a where user_id = v_b;   -- satırı başkasına taşıma: with check reddeder
   exception when insufficient_privilege then v_ok := true; end;
-  if not v_ok then raise exception 'TEST BAŞARISIZ: user_id güncellenebildi'; end if;
+  if not v_ok then raise exception 'TEST BAŞARISIZ: B satırını A''nın user_id''sine taşıyabildi'; end if;
+
+  -- 5b) PostgREST upsert biçimi: AYNI kullanıcı için iki kez (ikincisi on conflict do update yolunu tetikler).
+  --     SET listesinde user_id de vardır (yetki gerektirir).
+  insert into profile_private (user_id, phone, show_phone) values (v_b, '05441112233', true)
+    on conflict (user_id) do update
+      set user_id = excluded.user_id, phone = excluded.phone, show_phone = excluded.show_phone;
+  insert into profile_private (user_id, phone, show_phone) values (v_b, '05445556677', false)
+    on conflict (user_id) do update
+      set user_id = excluded.user_id, phone = excluded.phone, show_phone = excluded.show_phone;
+  select count(*) into v_n from profile_private where user_id = v_b and phone = '05445556677' and not show_phone;
+  if v_n <> 1 then raise exception 'TEST BAŞARISIZ: ikinci upsert (do update yolu) uygulanmadı'; end if;
+  -- numara temizleme: aynı upsert'te show_phone da false (check kuralı)
+  insert into profile_private (user_id, phone, show_phone) values (v_b, null, false)
+    on conflict (user_id) do update
+      set user_id = excluded.user_id, phone = excluded.phone, show_phone = excluded.show_phone;
+
+  -- 5c) B, A'nın user_id'siyle upsert yapamaz (A'nın satırı var: do update yolu, using/with check reddeder)
+  v_ok := false;
+  begin
+    insert into profile_private (user_id, phone, show_phone) values (v_a, '05329999999', true)
+      on conflict (user_id) do update
+        set user_id = excluded.user_id, phone = excluded.phone, show_phone = excluded.show_phone;
+  exception when insufficient_privilege then v_ok := true; end;
+  if not v_ok then raise exception 'TEST BAŞARISIZ: B, A''nın user_id''siyle upsert yapabildi'; end if;
   reset role;
+  if (select phone from profile_private where user_id = v_a) is distinct from '05321234567' then
+    raise exception 'TEST BAŞARISIZ: A''nın numarası B''nin upsert denemesiyle değişti';
+  end if;
 
   -- ===== A numarayı göstermeyi açar (postgres rolüyle) =====
   update profile_private set show_phone = true where user_id = v_a;

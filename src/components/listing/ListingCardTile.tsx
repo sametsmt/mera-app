@@ -40,6 +40,8 @@ function ListingCardTileBase({ item, onPress, width }: Props) {
       accessibilityLabel={item.title}
       onPress={() => onPress(item.id)}
       style={({ pressed }) => [styles.card, { width }, pressed && { opacity: 0.85 }]}>
+      {/* Dışta gölge (iOS'ta overflow: hidden gölgeyi keser), içte yarıçapa göre kırpma. */}
+      <View style={styles.clip}>
       <View style={{ width, height: photoHeight }}>
         <CoverPlaceholder slug={item.categories?.slug} style={{ width, height: photoHeight }} />
         {cover ? (
@@ -75,6 +77,7 @@ function ListingCardTileBase({ item, onPress, width }: Props) {
           </Text>
         ) : null}
       </View>
+      </View>
     </Pressable>
   );
 }
@@ -83,12 +86,15 @@ export const ListingCardTile = memo(ListingCardTileBase);
 
 const styles = StyleSheet.create({
   card: {
-    overflow: 'hidden',
     backgroundColor: colors.card,
     borderRadius: radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.line,
+    shadowColor: colors.black,
+    shadowOpacity: 0.08,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 2,
   },
+  clip: { overflow: 'hidden', borderRadius: radius.lg },
   // Kalp fotoğrafın üstünde okunsun diye yarı saydam beyaz yuvarlak zemin; FavoriteButton'un hitSlop'u (10) dokunma alanını ~54 pt yapar.
   heartWrap: {
     position: 'absolute',

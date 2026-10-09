@@ -11,14 +11,13 @@ const PEEK = 28;
 type Props = { items: ListingListItem[]; onOpen: (id: string) => void };
 
 // Yatay kaydırmalı büyük kart şeridi. İki tam kart ve üçüncünün kenarı görünür.
-// Üst bileşenin yatay dolgusu (spacing.md) kadar negatif kenar boşluğu verilir; şerit ekran kenarına kadar uzanır.
+// Kenardan kenara yerleşim NearbyBand'dedir: şerit kapsayıcının tam genişliğini kullanır.
 export function NearbyStrip({ items, onOpen }: Props) {
   const { width } = useWindowDimensions();
   // İki tam kart + aradaki boşluklar + sol kenar boşluğu + üçüncünün kenarı ekrana sığar.
   const tileWidth = Math.floor((width - spacing.md - 2 * TILE_GAP - PEEK) / 2);
   return (
-    <View style={styles.bleed}>
-      <FlatList
+    <FlatList
         horizontal
         data={items}
         keyExtractor={(i) => i.id}
@@ -30,11 +29,10 @@ export function NearbyStrip({ items, onOpen }: Props) {
         ItemSeparatorComponent={() => <View style={{ width: TILE_GAP }} />}
         contentContainerStyle={styles.content}
       />
-    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  bleed: { marginHorizontal: -spacing.md },
-  content: { paddingHorizontal: spacing.md },
+  // Alttaki dolgu kart gölgesinin liste sınırında kesilmemesi için.
+  content: { paddingHorizontal: spacing.md, paddingBottom: 8 },
 });

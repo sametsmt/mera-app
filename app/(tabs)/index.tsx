@@ -15,6 +15,7 @@ import {
   type AppliedFilters,
 } from '@/components/listing/FeedFilterSheet';
 import { ListingCardCompact } from '@/components/listing/ListingCardCompact';
+import { NearbyBand } from '@/components/listing/NearbyBand';
 import { NearbyStrip } from '@/components/listing/NearbyStrip';
 import { ListingSkeleton } from '@/components/listing/ListingSkeleton';
 import { useBlocksVersion } from '@/hooks/useBlocksVersion';
@@ -207,11 +208,11 @@ export default function HomeScreen() {
           ListHeaderComponent={
             <>
               {nearby.items.length > 0 ? (
-                <View style={styles.nearby}>
-                  <View style={[styles.listHeading, styles.headingRow]}>
+                <NearbyBand>
+                  <View style={[styles.listHeading, styles.headingRow, styles.bandHeading]}>
                     <View style={styles.headingText}>
                       <Text style={styles.listTitle}>Sana en yakın ilanlar</Text>
-                      <Text style={styles.listSub}>
+                      <Text style={[styles.listSub, styles.bandSub]}>
                         {location.district} / {location.city}
                       </Text>
                     </View>
@@ -225,12 +226,12 @@ export default function HomeScreen() {
                         accessibilityRole="button"
                         accessibilityLabel="Yakındaki tüm ilanları gör">
                         <Text style={styles.seeAllText}>Tümünü gör</Text>
-                        <Ionicons name="chevron-forward" size={14} color={colors.primary} />
+                        <Ionicons name="chevron-forward" size={14} color={colors.primaryDark} />
                       </Pressable>
                     ) : null}
                   </View>
                   <NearbyStrip items={nearby.items} onOpen={open} />
-                </View>
+                </NearbyBand>
               ) : null}
               <View style={styles.listHeading}>
                 <Text style={styles.listTitle}>İlanlar</Text>
@@ -324,13 +325,15 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   badgeText: { fontSize: 11, fontWeight: '700', color: colors.white },
-  nearby: { gap: CARD_GAP, marginBottom: spacing.sm },
+  // Band içi başlık satırı: yatay dolgu band içinde verilir (band kenardan kenara).
+  bandHeading: { paddingHorizontal: spacing.md, paddingTop: 0 },
+  bandSub: { color: colors.inkSoft },
   listHeading: { paddingTop: spacing.sm, paddingBottom: spacing.sm + 4, gap: 2 },
   headingRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: spacing.sm },
   headingText: { flex: 1, gap: 2 },
   // Başlığın ilk satırıyla aynı hizada (başlık satır yüksekliği ~24, bağlantı ~18).
   seeAll: { flexDirection: 'row', alignItems: 'center', gap: 2, marginTop: 3 },
-  seeAllText: { fontSize: typeScale.caption, fontWeight: '600', color: colors.primary },
+  seeAllText: { fontSize: typeScale.caption, fontWeight: '600', color: colors.primaryDark },
   listTitle: { fontSize: typeScale.section, fontWeight: '800', color: colors.ink },
   listSub: { fontSize: typeScale.caption, color: colors.inkMuted },
   list: { padding: spacing.md, paddingBottom: spacing.xl },

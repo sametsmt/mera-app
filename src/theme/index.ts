@@ -16,6 +16,8 @@ export const colors = {
   forestDeep: '#12301A',
   scrim: 'rgba(10, 25, 12, 0.28)',
   softGreen: '#D5E8CE',
+  surfaceGreen: '#EAF3E6', // yakın ilanlar bandı: görsel yüklenene kadar zemin
+  inkSoft: '#4B5563', // görsel zemin üstünde küçük metin (inkMuted'dan koyu)
   // TAHMİN: referans görselden gözle alınmış değerler; piksel örneklemesi yapılmadı. Değiştirmek için tek yer burası.
   limeOnDark: '#C5E063', // koyu zeminde başlık vurgusu
   headlineOnLight: '#1B5E20', // açık zeminde başlık vurgusu

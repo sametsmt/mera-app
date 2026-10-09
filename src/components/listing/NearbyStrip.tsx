@@ -4,16 +4,18 @@ import { ListingCardTile } from '@/components/listing/ListingCardTile';
 import type { ListingListItem } from '@/lib/listings';
 import { spacing } from '@/theme';
 
-const TILE_RATIO = 0.58;
 const TILE_GAP = spacing.sm + 4;
+// Üçüncü kartın görünen kenarı: şeridin kaydırılabildiği belli olsun.
+const PEEK = 28;
 
 type Props = { items: ListingListItem[]; onOpen: (id: string) => void };
 
-// Yatay kaydırmalı büyük kart şeridi. Kart genişliği ekranın %58'i: ikinci kartın kenarı görünür, kaydırma belli olur.
+// Yatay kaydırmalı büyük kart şeridi. İki tam kart ve üçüncünün kenarı görünür.
 // Üst bileşenin yatay dolgusu (spacing.md) kadar negatif kenar boşluğu verilir; şerit ekran kenarına kadar uzanır.
 export function NearbyStrip({ items, onOpen }: Props) {
   const { width } = useWindowDimensions();
-  const tileWidth = Math.round(width * TILE_RATIO);
+  // İki tam kart + aradaki boşluklar + sol kenar boşluğu + üçüncünün kenarı ekrana sığar.
+  const tileWidth = Math.floor((width - spacing.md - 2 * TILE_GAP - PEEK) / 2);
   return (
     <View style={styles.bleed}>
       <FlatList

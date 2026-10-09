@@ -9,22 +9,22 @@ import { formatPrice } from '@/lib/format';
 import { listingImageUrl, type ListingListItem } from '@/lib/listings';
 import { colors, radius, spacing, typeScale } from '@/theme';
 
-const PADDING = spacing.sm + 4;
-const HEART_BOX = 44;
-// Fiyat 24 + başlık 21 + konum 18 + ırk/yaş/kilo 18 + aralar 6 + dikey dolgu: meta satırı olmayan kart da aynı
+const PADDING = spacing.sm + 2;
+const HEART_BOX = 34;
+// Fiyat 22 + başlık 21 + konum 18 + ırk/yaş/kilo 18 + aralar 6 + dikey dolgu: meta satırı olmayan kart da aynı
 // yükseklikte kalsın (yatay şeritte kartların altı hizalı olsun).
-const BODY_MIN_HEIGHT = 24 + 21 + 18 + 18 + 6 + PADDING * 2;
+const BODY_MIN_HEIGHT = 22 + 21 + 18 + 18 + 6 + PADDING * 2;
 
 type Props = { item: ListingListItem; onPress: (id: string) => void; width: number };
 
-// Ana Sayfa "Sana en yakın ilanlar" şeridi için büyük kart: 4:3 fotoğraf, sağ üstte kalp; altında fiyat, başlık,
+// Ana Sayfa "Sana en yakın ilanlar" şeridi için kart: 5:4 fotoğraf, sağ üstte kalp; altında fiyat, başlık,
 // konum, ırk · yaş · kilo. Fotoğraf tam boyuttan (path) yüklenir; yüklenirken CoverPlaceholder arkada durur.
 function ListingCardTileBase({ item, onPress, width }: Props) {
   const cover = item.listing_images.length
     ? [...item.listing_images].sort((a, b) => a.position - b.position)[0]
     : null;
   const meta = metaLine(item);
-  const photoHeight = Math.round((width * 3) / 4);
+  const photoHeight = Math.round((width * 4) / 5);
 
   return (
     <Pressable
@@ -44,7 +44,7 @@ function ListingCardTileBase({ item, onPress, width }: Props) {
           />
         ) : null}
         <View style={styles.heartWrap}>
-          <FavoriteButton listingId={item.id} sellerId={item.seller_id} size={20} style={styles.heart} />
+          <FavoriteButton listingId={item.id} sellerId={item.seller_id} size={18} style={styles.heart} />
         </View>
       </View>
 
@@ -81,7 +81,7 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.line,
   },
-  // Kalp fotoğrafın üstünde okunsun diye yarı saydam beyaz yuvarlak zemin; 44 px dokunma alanı kartın içinde kalır.
+  // Kalp fotoğrafın üstünde okunsun diye yarı saydam beyaz yuvarlak zemin; FavoriteButton'un hitSlop'u (10) dokunma alanını ~54 pt yapar.
   heartWrap: {
     position: 'absolute',
     top: spacing.xs,
@@ -93,8 +93,8 @@ const styles = StyleSheet.create({
   },
   heart: { width: HEART_BOX, height: HEART_BOX },
   body: { minHeight: BODY_MIN_HEIGHT, padding: PADDING, gap: 2 },
-  price: { fontSize: typeScale.title, lineHeight: 24, fontWeight: '800', color: colors.primary },
-  title: { fontSize: typeScale.body, lineHeight: 21, fontWeight: '600', color: colors.ink },
+  price: { fontSize: typeScale.body, lineHeight: 22, fontWeight: '800', color: colors.primary },
+  title: { fontSize: typeScale.body, lineHeight: 21, fontWeight: '700', color: colors.ink },
   meta: { fontSize: typeScale.caption, lineHeight: 18, color: colors.inkMuted },
   location: { flexDirection: 'row', alignItems: 'center', gap: 2 },
   locationText: { flex: 1, minWidth: 0 },

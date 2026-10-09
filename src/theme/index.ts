@@ -55,6 +55,8 @@ export const typeScale = {
   body: 16,
   title: 18,
   heading: 24,
+  // Ana Sayfa bölüm başlıkları (Sana en yakın ilanlar, İlanlar).
+  section: 20,
 } as const;
 
 export const theme = { colors, spacing, radius, fontSize, typeScale };

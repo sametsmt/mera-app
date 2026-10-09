@@ -305,7 +305,7 @@ const styles = StyleSheet.create({
   badgeText: { fontSize: 11, fontWeight: '700', color: colors.white },
   nearby: { gap: CARD_GAP, marginBottom: spacing.sm },
   listHeading: { paddingTop: spacing.sm, paddingBottom: spacing.sm + 4, gap: 2 },
-  listTitle: { fontSize: typeScale.title, fontWeight: '800', color: colors.ink },
+  listTitle: { fontSize: typeScale.section, fontWeight: '800', color: colors.ink },
   listSub: { fontSize: typeScale.caption, color: colors.inkMuted },
   list: { padding: spacing.md, paddingBottom: spacing.xl },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.lg, gap: spacing.sm },

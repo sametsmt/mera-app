@@ -12,30 +12,43 @@ type Props = {
   steps?: number;
 };
 
-// Gradyan paketi olmadan yumuşak geçiş: eşit yükseklikte ince şeritler, opaklık kenardan uzaklaştıkça azalır.
-export function FadeScrim({ edge, height, peak, hold = 0, rgb = '10,25,12', steps = 48 }: Props) {
-  const strips = Array.from({ length: steps }, (_, k) => {
-    const t = (k + 0.5) / steps;
+// Gradyan paketi olmadan yumuşak geçiş. Şeritler yan yana DEĞİL, üst üste: k. katman kenardan (k+1)/steps
+// derinliğe kadar uzanır. Yan yana şeritlerin kesirli piksel sınırlarında ince çizgi çıkıyordu; üst üste
+// katmanlarda sınır yok, yalnızca çok küçük opaklık basamağı var. Katman opaklıkları, bileşik değer hedef
+// eğriyi verecek şekilde hesaplanır: 1 - ∏(1 - a_k) = hedef.
+export function FadeScrim({ edge, height, peak, hold = 0, rgb = '10,25,12', steps = 64 }: Props) {
+  const target = (j: number) => {
+    if (j >= steps) return 0;
+    const t = (j + 0.5) / steps;
     const u = Math.min(Math.max((t - hold) / (1 - hold), 0), 1);
     const s = 1 - u;
-    const alpha = peak * s * s * (3 - 2 * s);
-    return <View key={k} style={{ flex: 1, backgroundColor: `rgba(${rgb},${alpha.toFixed(3)})` }} />;
-  });
+    return peak * s * s * (3 - 2 * s);
+  };
+  const layers = [];
+  for (let k = 0; k < steps; k++) {
+    const alpha = 1 - (1 - target(k)) / (1 - target(k + 1));
+    if (alpha < 0.002) continue;
+    layers.push(
+      <View
+        key={k}
+        style={[
+          styles.layer,
+          edge === 'top' ? styles.top : styles.bottom,
+          { height: `${((k + 1) / steps) * 100}%`, backgroundColor: `rgba(${rgb},${alpha.toFixed(4)})` },
+        ]}
+      />,
+    );
+  }
   return (
-    <View
-      pointerEvents="none"
-      style={[
-        styles.box,
-        edge === 'top' ? styles.top : styles.bottom,
-        { height, flexDirection: edge === 'top' ? 'column' : 'column-reverse' },
-      ]}>
-      {strips}
+    <View pointerEvents="none" style={[styles.box, edge === 'top' ? styles.top : styles.bottom, { height }]}>
+      {layers}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   box: { position: 'absolute', left: 0, right: 0 },
+  layer: { position: 'absolute', left: 0, right: 0 },
   top: { top: 0 },
   bottom: { bottom: 0 },
 });

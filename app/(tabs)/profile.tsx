@@ -14,6 +14,7 @@ import {
 
 import { Avatar } from '@/components/Avatar';
 import { Button } from '@/components/Button';
+import { LocationPicker } from '@/components/location/LocationPicker';
 import { MenuCard, MenuRow } from '@/components/profile/MenuRow';
 import { confirmAction } from '@/lib/confirm';
 import { openSupportMail } from '@/lib/support';
@@ -111,8 +112,16 @@ export default function ProfileScreen() {
 
         <View style={styles.form}>
           <Field label="Ad Soyad" value={fullName} onChangeText={setFullName} autoComplete="name" />
-          <Field label="İl" value={city} onChangeText={setCity} autoComplete="off" icon="location-outline" />
-          <Field label="İlçe" value={district} onChangeText={setDistrict} autoComplete="off" icon="location-outline" />
+          {/* İl → ilçe seçici; il değişince ilçe sıfırlanır. Kaydet mantığı (dirty, save) değişmedi. */}
+          <LocationPicker
+            variant="row"
+            city={city}
+            district={district}
+            onChange={(next) => {
+              setCity(next.city);
+              setDistrict(next.district);
+            }}
+          />
         </View>
 
         {message ? (

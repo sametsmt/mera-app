@@ -18,7 +18,9 @@ import { PickerModal } from '@/components/listing/PickerModal';
 import { SelectField } from '@/components/listing/SelectField';
 import { SwitchRow } from '@/components/listing/SwitchRow';
 import { TextField } from '@/components/listing/TextField';
-import { TURKEY_CITIES, findCity } from '@/constants/turkeyCities';
+import { LocationPicker } from '@/components/location/LocationPicker';
+import { findCity } from '@/constants/turkeyCities';
+import { findDistrict } from '@/constants/turkeyDistricts';
 import { useReferenceData } from '@/hooks/useReferenceData';
 import {
   FIELD_ORDER,
@@ -42,7 +44,7 @@ const GENDERS: { value: ListingGender; label: string }[] = [
   { value: 'karisik', label: 'Karışık' },
 ];
 
-type OpenModal = 'breed' | 'city' | null;
+type OpenModal = 'breed' | null;
 
 type Props = {
   initialValues?: FormValues;
@@ -71,11 +73,11 @@ export function ListingForm({ initialValues = emptyValues, prefill, submitLabel,
   useEffect(() => {
     if (!prefill || prefilled.current) return;
     prefilled.current = true;
-    setValues((v) => ({
-      ...v,
-      city: v.city || findCity(prefill.city) || '',
-      district: v.district || prefill.district || '',
-    }));
+    setValues((v) => {
+      const city = v.city || findCity(prefill.city) || '';
+      // İlçe artık listeden seçilir: profildeki ilçe yalnızca seçilen ilin listesinde varsa yazılır.
+      return { ...v, city, district: v.district || findDistrict(city, prefill.district) || '' };
+    });
   }, [prefill]);
 
   const errors = useMemo(() => (submitted ? validate(values) : {}), [submitted, values]);
@@ -321,27 +323,15 @@ export function ListingForm({ initialValues = emptyValues, prefill, submitLabel,
           onAnchorLayout={anchor('weightKg')}
         />
 
-        <SelectField
-          variant="form"
-          label="İl"
-          required
-          value={values.city || null}
-          placeholder="İl seçin"
-          error={errors.city}
-          onPress={() => setModal('city')}
-          onAnchorLayout={anchor('city')}
-        />
-
-        <TextField
-          variant="form"
-          label="İlçe"
-          required
-          value={values.district}
-          onChangeText={(district) => set({ district })}
-          autoCapitalize="words"
-          maxLength={60}
-          error={errors.district}
-          onAnchorLayout={anchor('district')}
+        {/* İl değişince ilçe sıfırlanır. Fragment döner: alanlar ScrollView içeriğinin doğrudan çocuğu (anchors). */}
+        <LocationPicker
+          city={values.city}
+          district={values.district}
+          onChange={({ city, district }) => set({ city, district })}
+          cityError={errors.city}
+          districtError={errors.district}
+          onCityLayout={anchor('city')}
+          onDistrictLayout={anchor('district')}
         />
 
         <View style={styles.group} onLayout={anchor('phone')}>
@@ -381,18 +371,6 @@ export function ListingForm({ initialValues = emptyValues, prefill, submitLabel,
         clearLabel="Seçimi kaldır"
         onSelect={(id) => {
           set({ breedId: id as number | null });
-          setModal(null);
-        }}
-        onClose={() => setModal(null)}
-      />
-      <PickerModal
-        visible={modal === 'city'}
-        title="İl seçin"
-        options={TURKEY_CITIES.map((c) => ({ id: c, label: c }))}
-        selectedId={values.city || null}
-        searchable
-        onSelect={(id) => {
-          set({ city: (id as string | null) ?? '' });
           setModal(null);
         }}
         onClose={() => setModal(null)}

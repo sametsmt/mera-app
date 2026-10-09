@@ -110,7 +110,7 @@ export default function HomeScreen() {
     <View style={styles.root}>
       <View style={[styles.header, { paddingTop: insets.top + spacing.sm }]}>
         <View style={styles.topRow}>
-          <BrandLogo tone="onLight" size="sm" layout="inline" />
+          <BrandLogo tone="onLight" size="sm" layout="inline" showMark={false} />
           <Pressable
             // typedRoutes tipleri dev server ile üretilir; yeni rotalar ilk başlatmaya kadar tipte yoktur.
             onPress={() => router.push('/favorites' as Href)}
@@ -120,10 +120,6 @@ export default function HomeScreen() {
             accessibilityLabel="Favorilerim">
             <Ionicons name="heart-outline" size={26} color={colors.ink} />
           </Pressable>
-        </View>
-        <View style={styles.welcome}>
-          <Text style={styles.welcomeTitle}>Hoş geldin 👋</Text>
-          <Text style={styles.welcomeSub}>Aradığın hayvanı kolayca bul</Text>
         </View>
         <View style={styles.searchRow}>
           <View style={styles.searchBox}>
@@ -280,9 +276,6 @@ const styles = StyleSheet.create({
   },
   topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44 },
   heartButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  welcome: { gap: 2 },
-  welcomeTitle: { fontSize: typeScale.heading, lineHeight: 30, fontWeight: '800', color: colors.ink },
-  welcomeSub: { fontSize: typeScale.body, color: colors.inkMuted },
   searchRow: { flexDirection: 'row', gap: spacing.sm, alignItems: 'center' },
   searchBox: {
     flex: 1,

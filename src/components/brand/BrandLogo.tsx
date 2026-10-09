@@ -10,19 +10,30 @@ type Props = {
   showSlogan?: boolean;
   // 'stacked' (varsayılan): karo üstte, yazı altta. 'inline': karo ve yazı yan yana (üst satır için).
   layout?: 'stacked' | 'inline';
+  // Yalnızca 'inline' düzende: false ise sarı M karosu çizilmez, yalnızca MERA yazısı kalır (Ana Sayfa).
+  showMark?: boolean;
 };
 
 // Tek marka bileşeni: nihai logo seçilince yalnızca burası değişir.
-export function BrandLogo({ tone, size = 'lg', align = 'center', showSlogan = true, layout = 'stacked' }: Props) {
+export function BrandLogo({
+  tone,
+  size = 'lg',
+  align = 'center',
+  showSlogan = true,
+  layout = 'stacked',
+  showMark = true,
+}: Props) {
   const tile = size === 'lg' ? 64 : 44;
   const textColor = tone === 'onLight' ? colors.primary : colors.white;
   const sloganColor = tone === 'onLight' ? colors.text : colors.white;
   if (layout === 'inline') {
     return (
       <View style={styles.inline} accessible accessibilityRole="header" accessibilityLabel="MERA">
-        <View style={[styles.tile, { width: tile, height: tile, borderRadius: tile / 4 }]}>
-          <Text style={[styles.tileText, { fontSize: tile * 0.5 }]}>M</Text>
-        </View>
+        {showMark ? (
+          <View style={[styles.tile, { width: tile, height: tile, borderRadius: tile / 4 }]}>
+            <Text style={[styles.tileText, { fontSize: tile * 0.5 }]}>M</Text>
+          </View>
+        ) : null}
         <Text style={[styles.brandInline, { color: textColor, fontSize: size === 'lg' ? 26 : 20 }]}>MERA</Text>
       </View>
     );

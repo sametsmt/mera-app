@@ -15,6 +15,13 @@ const HEART_BOX = 34;
 // olmayan kart da aynı yükseklikte kalsın (yatay şeritte kartların altı hizalı olsun).
 const BODY_MIN_HEIGHT = 22 + 21 + 18 + 2 * 18 + 6 + PADDING * 2;
 
+// "457 kg", "3 yaş", "6 ay" tek parça kalsın: sayı ile birim arasına bölünmeyen boşluk. Satır yalnızca " · " ayırıcılarında
+// ve birimler arasında kırılır. Yalnızca tile'a uygulanır; metaLine (kompakt kart, detay) değişmez.
+function keepUnitsTogether(text: string): string {
+  // \b Türkçe harfleri (ş) kelime saymaz; bu yüzden Unicode harf kontrolü.
+  return text.replace(/(\d) (kg|yaş|ay)(?!\p{L})/gu, '$1\u00A0$2');
+}
+
 type Props = { item: ListingListItem; onPress: (id: string) => void; width: number };
 
 // Ana Sayfa "Sana en yakın ilanlar" şeridi için kart: 5:4 fotoğraf, sağ üstte kalp; altında fiyat, başlık,
@@ -23,7 +30,8 @@ function ListingCardTileBase({ item, onPress, width }: Props) {
   const cover = item.listing_images.length
     ? [...item.listing_images].sort((a, b) => a.position - b.position)[0]
     : null;
-  const meta = metaLine(item);
+  const metaRaw = metaLine(item);
+  const meta = metaRaw ? keepUnitsTogether(metaRaw) : null;
   const photoHeight = Math.round((width * 4) / 5);
 
   return (

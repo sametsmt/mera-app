@@ -24,6 +24,7 @@ import { useListingFeed } from '@/hooks/useListingFeed';
 import { useNearbyListings } from '@/hooks/useNearbyListings';
 import { useReferenceData } from '@/hooks/useReferenceData';
 import type { ListingListItem } from '@/lib/listings';
+import { TAB_BAR_PROTRUSION } from '@/components/navigation/MeraTabBar';
 import { MAX_SEARCH_LENGTH } from '@/lib/escapeLike';
 import { NEARBY_LIMIT } from '@/lib/nearby';
 import { useAuth } from '@/providers/AuthProvider';
@@ -203,7 +204,7 @@ export default function HomeScreen() {
           data={feed.items}
           keyExtractor={(i) => i.id}
           renderItem={renderItem}
-          contentContainerStyle={styles.list}
+          contentContainerStyle={[styles.list, styles.listTopless]}
           // Kart yüksekliği içeriğe göre değişir ("Pazarlık payı var" çipi ayrı satırda): getItemLayout kullanılmaz.
           ListHeaderComponent={
             <>
@@ -230,10 +231,10 @@ export default function HomeScreen() {
                       </Pressable>
                     ) : null}
                   </View>
-                  <NearbyStrip items={nearby.items} onOpen={open} />
+                  <NearbyStrip items={nearby.items} onOpen={open} userCity={location.city} />
                 </NearbyBand>
               ) : null}
-              <View style={styles.listHeading}>
+              <View style={[styles.listHeading, nearby.items.length === 0 && styles.headingNoBand]}>
                 <Text style={styles.listTitle}>İlanlar</Text>
                 <Text style={styles.listSub}>{applied.city ?? 'Tüm iller'}</Text>
               </View>
@@ -336,7 +337,12 @@ const styles = StyleSheet.create({
   seeAllText: { fontSize: typeScale.caption, fontWeight: '600', color: colors.primaryDark },
   listTitle: { fontSize: typeScale.section, fontWeight: '800', color: colors.ink },
   listSub: { fontSize: typeScale.caption, color: colors.inkMuted },
-  list: { padding: spacing.md, paddingBottom: spacing.xl },
+  // Alt dolgu: alt çubuğun taşma payı (İlan Ver düğmesi) son ilanın üstüne binmesin.
+  list: { padding: spacing.md, paddingBottom: spacing.xl + TAB_BAR_PROTRUSION },
+  // Liste başlığının üst boşluğu yok: kategori kartları ile band arası band'ın kendi kenar boşluğuyla belirlenir.
+  listTopless: { paddingTop: 0 },
+  // Band yokken "İlanlar" başlığı kategori kartlarına yapışmasın.
+  headingNoBand: { paddingTop: spacing.md },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.lg, gap: spacing.sm },
   emptyTitle: { fontSize: fontSize.lg, fontWeight: '700', color: colors.text },
   muted: { fontSize: fontSize.md, color: colors.textMuted },

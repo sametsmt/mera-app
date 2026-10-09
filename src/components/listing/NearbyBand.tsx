@@ -22,6 +22,8 @@ export function NearbyBand({ children }: { children: ReactNode }) {
         />
       </View>
       <FadeScrim edge="top" height={90} peak={0.35} hold={0.6} rgb="255,255,255" />
+      {/* Alt kenarda beyaza yumuşak geçiş ("İlanlar" başlığına doğru). Çocuklardan önce çizilir: kartların altında kalır. */}
+      <FadeScrim edge="bottom" height={40} peak={0.98} rgb="255,255,255" />
       {children}
     </View>
   );
@@ -30,7 +32,7 @@ export function NearbyBand({ children }: { children: ReactNode }) {
 const styles = StyleSheet.create({
   band: {
     marginHorizontal: -spacing.md,
-    marginTop: 6,
+    marginTop: 2,
     paddingTop: spacing.md - 4,
     paddingBottom: spacing.md,
     overflow: 'hidden',

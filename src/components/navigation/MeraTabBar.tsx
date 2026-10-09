@@ -8,7 +8,8 @@ import { colors, spacing } from '@/theme';
 const BAR_HEIGHT = 64;
 // Ortadaki düğmenin çubuğun üst kenarından yukarı taşan kısmı. Dış kap bu payı da kapsar: taşan düğme kabın
 // sınırları içinde kaldığı için dokunma alanı bozulmaz (sınır dışı dokunma Android'de çalışmaz).
-const PROTRUSION = 28;
+export const TAB_BAR_PROTRUSION = 28;
+const PROTRUSION = TAB_BAR_PROTRUSION;
 const FAB_SIZE = 60;
 
 // Çubukta görünecek rotalar ve sırası. href: null expo-router tarafından seçeneklerden çıkarıldığı için
@@ -48,8 +49,12 @@ export function MeraTabBar({ state, navigation, insets }: BottomTabBarProps) {
   });
 
   return (
-    // Dış kap sahne zeminiyle aynı renkte: taşma payı sahneden ayrı bir bant gibi görünmez.
-    <View style={[styles.outer, { height: BAR_HEIGHT + PROTRUSION + bottomPad }]}>
+    // Dış kap şeffaf ve taşma payı kadar negatif üst kenar boşluklu: çubuk akışta yalnızca kendi yüksekliğini
+    // kaplar, taşma bölgesi sahnenin alt kenarını örter. Listeler beyaz bir bantta kesilmez, düğmenin arkasında
+    // kayar. box-none: şeffaf alan dokunmayı geçirir, yalnızca çocuklar (çubuk, düğme) dokunmayı alır.
+    <View
+      pointerEvents="box-none"
+      style={[styles.outer, { height: BAR_HEIGHT + PROTRUSION + bottomPad, marginTop: -PROTRUSION }]}>
       <View style={[styles.bar, { height: BAR_HEIGHT + bottomPad }]} />
       {/* Satır taşma payını da kapsar: orta hücre kendi üst sınırı içinde kalır, dokunma alanı kabın dışına çıkmaz. */}
       <View style={[styles.row, { bottom: bottomPad, height: BAR_HEIGHT + PROTRUSION }]}>
@@ -99,7 +104,7 @@ export function MeraTabBar({ state, navigation, insets }: BottomTabBarProps) {
 }
 
 const styles = StyleSheet.create({
-  outer: { backgroundColor: colors.background },
+  outer: { backgroundColor: 'transparent' },
   bar: {
     position: 'absolute',
     left: 0,

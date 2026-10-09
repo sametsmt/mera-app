@@ -14,9 +14,6 @@ import { useAuth } from '@/providers/AuthProvider';
 import { useMessaging } from '@/providers/MessagingProvider';
 import type { ConversationRow, Message } from '@/types/database';
 
-// Geçici (realtime kanıtlanana kadar): yalnızca sohbet açıkken ve yalnızca geliştirme modunda ~15 sn'de bir yenileme.
-// Realtime iki hesapla doğrulanınca bu yedek kaldırılacak.
-const DEV_FALLBACK_POLL_MS = 15000;
 const READ_THROTTLE_MS = 1000;
 
 function newestFirst(a: Message, b: Message): number {
@@ -128,12 +125,6 @@ export function useChat(conversationId: string) {
       }
     });
   }, [subscribe, conversationId, userId, loadLatest, markRead]);
-
-  useEffect(() => {
-    if (!__DEV__) return;
-    const t = setInterval(() => loadLatest(true), DEV_FALLBACK_POLL_MS);
-    return () => clearInterval(t);
-  }, [loadLatest]);
 
   const loadOlder = useCallback(async () => {
     const list = itemsRef.current;

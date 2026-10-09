@@ -52,6 +52,7 @@ Migration'lar 0001–0004 uzak Supabase'de uygulanmıştır; 0005 uygulandı (ku
 - Kurulum: `eas build:run --platform ios --latest` build'i simülatöre kurar.
 - Geliştirme sunucusu: `npx expo start --dev-client`; dev client'ta `http://localhost:8081` girilir.
 - Env değişkenleri EAS "development" ortamında tutulur: `eas env:push development --path .env` (Samet bildirdi; komut bu belgede ayrıca denenmedi). Yeni env değişkeni ya da native paket/plugin değişikliği yeni EAS build ister; JS değişikliği Fast Refresh ile yeter.
+- **Uygulama ikonu ve açılış görseli:** yeşil (`#2E7D32`) zemin, beyaz "MERA" (uygulamadaki sistem fontu, heavy, geniş harf aralığı). `swift scripts/generate-icons.swift` (macOS, yeni paket yok) `assets/images/` altında `icon.png` (1024×1024, **alfasız**, yazı ~%70), `android-icon-foreground.png` (şeffaf, yazı ~%55, Android güvenli bölgesi içinde), `android-icon-background.png` (1024×1024, alfasız, düz yeşil), `android-icon-monochrome.png`, `splash-icon.png` (1024 genişlik, şeffaf) üretir. `app.json`: splash `backgroundColor` `#2E7D32`, `imageWidth` 200, `adaptiveIcon.backgroundColor` `#2E7D32`. İkon ve splash native yapılandırmadır: yeni EAS build gerekir. Uygulama içi `BrandLogo` (sarı M karosu) değişmedi. Cihazda denenmedi.
 - `app.json`'daki `ITSAppUsesNonExemptEncryption: false` satırını EAS ekledi (standart şifreleme yanıtı), commit `1b706c6`.
 
 **Çalışmayan yol: yerel Xcode 27 derlemesi.**

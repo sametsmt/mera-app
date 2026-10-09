@@ -991,5 +991,428 @@ begin
 end $$;
 ```
 
+## 0009_messaging.sql
+- **Yalnızca veritabanı ve güvenlik (Aşama 5A).** Ekranlar 5B, şikayet/hız sınırı 5C, push 5D.
+- **Tablolar:** `conversations` (`listing_id` set null, `buyer_id`/`seller_id` cascade, `listing_title` kopyası, `last_message_at`, `buyer_last_read_at`, `seller_last_read_at`; `unique (listing_id, buyer_id)`) ve `messages` (`conversation_id` cascade, `sender_id` cascade, `body` btrim edilmiş 1-1000 karakter, `created_at` ve okundu zamanları `clock_timestamp()`). Düzenleme/silme yok.
+- **Yetki:** istemciye insert/update/delete yetkisi ve politikası YOK; yalnızca `select` (RLS: konuşmanın iki tarafı). `buyer_last_read_at` ve `seller_last_read_at` select yetkisinden çıkarıldı (kolon düzeyi grant): karşı taraf okundu zamanını göremez; istemci `select *` kullanamaz, açık kolon listesi kullanmalı.
+- **RPC'ler (hepsi `security definer`, `search_path` boş, anon yok):** `start_conversation(listing_id, body)` (yalnızca alıcı; yeni konuşma yalnızca aktif ve süresi dolmamış ilanda, mevcut konuşma devam eder; kendi ilanına yazılamaz), `send_message(conversation_id, body)`, `mark_conversation_read(conversation_id)` (yalnızca çağıranın kendi tarafı), `list_conversations(p_limit, p_before)` (en çok 50, `p_before` ile sayfalama, son mesaj lateral, karşı taraf adı/avatarı yalnızca izinli kolonlardan, `unread_count`, `can_send`), `get_unread_message_count()` (toplam, gizli konuşmalar hariç) ve dahili `are_blocked(a, b)` (iki yönlü, istemciden çağrılamaz).
+- **Engelleme (iki yönlü):** engelleyen de engellenen de konuşma başlatamaz ve mesaj gönderemez; geçmiş silinmez; engelleyenin listesinde konuşma gizli ve okunmamışı toplama girmez; engellenenin listesinde görünür, `can_send = false`. Hata metinleri genel.
+- **Silme zinciri:** ilan silinince `listing_id` null (başlık kopyası kalır, konuşma sürer); hesap silinince konuşmalar ve mesajlar cascade ile gider. `delete_my_account` (0007) ve `account.ts` değişmez. **5C notu:** mesaj şikayetinde ilgili mesajlar `reports`'a anlık kopya olarak yazılmalı (delil).
+- **Realtime:** `conversations` ve `messages` `supabase_realtime` yayınına eklenir (`alter publication`, tekrar çalıştırılırsa "already member" hatası verir). Realtime her abone için select politikasını ve kolon yetkilerini uygular. **Realtime davranışı SQL ile test edilemez: ilk test 5B'de iki hesapla yapılacak.**
+- Çalıştırma: SQL Editor → New query → dosyayı yapıştır → Run. 0008'den sonra. **Henüz çalıştırılmadı; aşağıdaki test de çalıştırılmadı.**
+- Geri alma: dosyanın başındaki yorumda.
+
+### RLS ve fonksiyon testleri (0009)
+Tek `do` bloğu, sahte kullanıcılar A (satıcı), B (alıcı), C (üçüncü kişi); sonda `raise exception` ile her şey geri alınır. Başarılıysa **`ERROR: TÜM TESTLER GEÇTİ (geri alındı)`**; `TEST BAŞARISIZ: …` bir kontrolün tutmadığını gösterir; başka bir hata beklenmedik bir durumdur.
+
+```sql
+do $$
+declare
+  v_a uuid := 'a9000000-0000-0000-0000-00000000000a';
+  v_b uuid := 'b9000000-0000-0000-0000-00000000000b';
+  v_c uuid := 'c9000000-0000-0000-0000-00000000000c';
+  l1 uuid := 'a9100000-0000-0000-0000-000000000001';
+  l2 uuid := 'a9100000-0000-0000-0000-000000000002';
+  l3 uuid := 'a9100000-0000-0000-0000-000000000003';
+  l4 uuid := 'a9100000-0000-0000-0000-000000000004';
+  l5 uuid := 'a9100000-0000-0000-0000-000000000005';
+  l6 uuid := 'a9100000-0000-0000-0000-000000000006';
+  v_cat int;
+  v_cls int;
+  v_conv uuid;
+  v_conv2 uuid;
+  v_n int;
+  v_raw int;
+  v_t text;
+  v_ok boolean;
+  v_ts1 timestamptz;
+  v_ts2 timestamptz;
+  r record;
+begin
+  insert into auth.users (id, aud, role, email) values
+    (v_a, 'authenticated', 'authenticated', 'a9-test@example.invalid'),
+    (v_b, 'authenticated', 'authenticated', 'b9-test@example.invalid'),
+    (v_c, 'authenticated', 'authenticated', 'c9-test@example.invalid');
+  select cat.id, ac.id into v_cat, v_cls
+  from categories cat join animal_classes ac on ac.category_id = cat.id
+  where cat.slug = 'buyukbas' and ac.name = 'İnek';
+  insert into listings (id, seller_id, category_id, animal_class_id, title, price, city, district) values
+    (l1, v_a, v_cat, v_cls, 'İlan 1', 1000, 'Konya', 'Selçuklu'),
+    (l2, v_a, v_cat, v_cls, 'İlan 2', 1000, 'Konya', 'Selçuklu'),
+    (l3, v_a, v_cat, v_cls, 'İlan 3', 1000, 'Konya', 'Selçuklu'),
+    (l4, v_a, v_cat, v_cls, 'İlan 4', 1000, 'Konya', 'Selçuklu'),
+    (l5, v_a, v_cat, v_cls, 'İlan 5', 1000, 'Konya', 'Selçuklu'),
+    (l6, v_a, v_cat, v_cls, 'İlan 6', 1000, 'Konya', 'Selçuklu');
+  update listings set status = 'sold' where id = l2;
+  update listings set status = 'removed' where id = l3;
+  update listings set expires_at = now() - interval '1 minute' where id = l4;
+
+  perform set_config('request.jwt.claims', json_build_object('sub', v_b, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  v_conv := public.start_conversation(l1, E'  Merhaba  ');
+  v_conv2 := public.start_conversation(l1, 'İkinci mesaj');
+  reset role;
+  if v_conv is distinct from v_conv2 then raise exception 'TEST BAŞARISIZ: aynı ilana ikinci çağrı yeni konuşma açtı'; end if;
+  select count(*) into v_n from conversations where listing_id = l1 and buyer_id = v_b;
+  if v_n <> 1 then raise exception 'TEST BAŞARISIZ: konuşma sayısı % (beklenen 1)', v_n; end if;
+  select count(*) into v_n from messages where conversation_id = v_conv;
+  if v_n <> 2 then raise exception 'TEST BAŞARISIZ: mesaj sayısı % (beklenen 2)', v_n; end if;
+  if not exists (select 1 from messages where conversation_id = v_conv and body = 'Merhaba' and sender_id = v_b) then
+    raise exception 'TEST BAŞARISIZ: gövde btrim edilmiş saklanmadı';
+  end if;
+  if not exists (select 1 from conversations where id = v_conv and seller_id = v_a and listing_title = 'İlan 1' and buyer_last_read_at is not null and seller_last_read_at is null) then
+    raise exception 'TEST BAŞARISIZ: konuşma alanları beklenen gibi değil';
+  end if;
+
+  perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  v_ok := false;
+  begin
+    perform public.start_conversation(l1, 'kendi ilanım');
+  exception when invalid_parameter_value then v_ok := true; end;
+  if not v_ok then raise exception 'TEST BAŞARISIZ: satıcı kendi ilanına yazabildi'; end if;
+  reset role;
+
+  perform set_config('request.jwt.claims', json_build_object('sub', v_c, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  select count(*) into v_n from conversations;
+  if v_n <> 0 then raise exception 'TEST BAŞARISIZ: üçüncü kişi konuşma görüyor (%)', v_n; end if;
+  select count(*) into v_n from messages;
+  if v_n <> 0 then raise exception 'TEST BAŞARISIZ: üçüncü kişi mesaj görüyor (%)', v_n; end if;
+  v_ok := false;
+  begin
+    perform public.send_message(v_conv, 'sızma');
+  exception when insufficient_privilege then v_ok := true; end;
+  if not v_ok then raise exception 'TEST BAŞARISIZ: üçüncü kişi mesaj gönderebildi'; end if;
+  perform public.mark_conversation_read(v_conv);
+  select count(*) into v_n from public.list_conversations();
+  if v_n <> 0 then raise exception 'TEST BAŞARISIZ: üçüncü kişinin listesinde konuşma var'; end if;
+  if public.get_unread_message_count() <> 0 then raise exception 'TEST BAŞARISIZ: üçüncü kişinin okunmamış sayısı sıfır değil'; end if;
+  foreach v_t in array array[l2::text, l3::text, l4::text, 'a9100000-0000-0000-0000-0000000000ff'] loop
+    v_ok := false;
+    begin
+      perform public.start_conversation(v_t::uuid, 'merhaba');
+    exception when insufficient_privilege then v_ok := true; end;
+    if not v_ok then raise exception 'TEST BAŞARISIZ: uygun olmayan ilanda konuşma başlatıldı (%)', v_t; end if;
+  end loop;
+  reset role;
+  if (select seller_last_read_at from conversations where id = v_conv) is not null then
+    raise exception 'TEST BAŞARISIZ: üçüncü kişi okundu zamanını değiştirdi';
+  end if;
+
+  perform set_config('request.jwt.claims', json_build_object('sub', v_b, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  foreach v_t in array array[
+    format('insert into public.messages (conversation_id, sender_id, body) values (%L, %L, ''x'')', v_conv, v_b),
+    format('insert into public.conversations (listing_id, buyer_id, seller_id, listing_title) values (%L, %L, %L, ''x'')', l6, v_b, v_a),
+    'update public.conversations set last_message_at = now()',
+    'update public.messages set body = ''x''',
+    'delete from public.messages',
+    'delete from public.conversations'
+  ] loop
+    v_ok := false;
+    begin
+      execute v_t;
+    exception when insufficient_privilege then v_ok := true; end;
+    if not v_ok then raise exception 'TEST BAŞARISIZ: doğrudan yazma izinli: %', v_t; end if;
+  end loop;
+  foreach v_t in array array[
+    'select buyer_last_read_at from public.conversations',
+    'select seller_last_read_at from public.conversations',
+    'select * from public.conversations',
+    'select count(*) from public.conversations where seller_last_read_at is null'
+  ] loop
+    v_ok := false;
+    begin
+      execute v_t;
+    exception when insufficient_privilege then v_ok := true; end;
+    if not v_ok then raise exception 'TEST BAŞARISIZ: okundu kolonu okunabiliyor: %', v_t; end if;
+  end loop;
+  select count(*) into v_n from (select id, listing_id, buyer_id, seller_id, listing_title, created_at, last_message_at from conversations) x;
+  if v_n <> 1 then raise exception 'TEST BAŞARISIZ: B izinli kolonlarla konuşmayı okuyamadı'; end if;
+  select count(*) into v_n from (select id, conversation_id, sender_id, body, created_at from messages) x;
+  if v_n <> 2 then raise exception 'TEST BAŞARISIZ: B mesajları okuyamadı (%)', v_n; end if;
+  select * into r from public.list_conversations();
+  if not found then raise exception 'TEST BAŞARISIZ: liste satırı yok'; end if;
+  if r.unread_count <> 0 or r.last_message_body <> 'İkinci mesaj' or r.last_message_sender_id <> v_b or r.is_buyer is not true or r.other_user_id <> v_a or r.can_send is not true then
+    raise exception 'TEST BAŞARISIZ: B''nin liste satırı beklenen gibi değil';
+  end if;
+  reset role;
+
+  perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  v_ok := false;
+  begin
+    execute 'select buyer_last_read_at from public.conversations';
+  exception when insufficient_privilege then v_ok := true; end;
+  if not v_ok then raise exception 'TEST BAŞARISIZ: satıcı alıcının okundu zamanını okuyabildi'; end if;
+  select count(*) into v_n from messages;
+  if v_n <> 2 then raise exception 'TEST BAŞARISIZ: satıcı mesajları göremiyor (%)', v_n; end if;
+  select * into r from public.list_conversations();
+  if not found then raise exception 'TEST BAŞARISIZ: liste satırı yok'; end if;
+  if r.unread_count <> 2 or r.other_user_id <> v_b or r.is_buyer is not false or r.can_send is not true or r.listing_title <> 'İlan 1' then
+    raise exception 'TEST BAŞARISIZ: A''nın liste satırı beklenen gibi değil (okunmamış %)', r.unread_count;
+  end if;
+  if public.get_unread_message_count() <> 2 then raise exception 'TEST BAŞARISIZ: A''nın toplam okunmamışı 2 değil'; end if;
+  select count(*) into v_n from public.list_conversations(10, '2000-01-01'::timestamptz);
+  if v_n <> 0 then raise exception 'TEST BAŞARISIZ: p_before eski tarih satır döndürdü'; end if;
+  select count(*) into v_n from public.list_conversations(10, now() + interval '1 day');
+  if v_n <> 1 then raise exception 'TEST BAŞARISIZ: p_before gelecek tarih satırı döndürmedi'; end if;
+  select count(*) into v_n from public.list_conversations(0, null);
+  if v_n <> 1 then raise exception 'TEST BAŞARISIZ: p_limit 0 en az 1 satıra çekilmedi'; end if;
+  select count(*) into v_n from public.list_conversations(100000, null);
+  if v_n <> 1 then raise exception 'TEST BAŞARISIZ: büyük p_limit sorunlu'; end if;
+  reset role;
+
+  select buyer_last_read_at, seller_last_read_at into v_ts1, v_ts2 from conversations where id = v_conv;
+  perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  perform public.mark_conversation_read(v_conv);
+  if public.get_unread_message_count() <> 0 then raise exception 'TEST BAŞARISIZ: okundu işaretlenince okunmamış sıfırlanmadı'; end if;
+  reset role;
+  if (select buyer_last_read_at from conversations where id = v_conv) is distinct from v_ts1 then
+    raise exception 'TEST BAŞARISIZ: satıcının okundu çağrısı alıcının zamanını değiştirdi';
+  end if;
+  if (select seller_last_read_at from conversations where id = v_conv) is not distinct from v_ts2 then
+    raise exception 'TEST BAŞARISIZ: satıcının okundu zamanı güncellenmedi';
+  end if;
+
+  perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  perform public.send_message(v_conv, 'Cevap');
+  reset role;
+  perform set_config('request.jwt.claims', json_build_object('sub', v_b, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  select * into r from public.list_conversations();
+  if not found then raise exception 'TEST BAŞARISIZ: liste satırı yok'; end if;
+  if r.unread_count <> 1 or r.last_message_body <> 'Cevap' or r.last_message_sender_id <> v_a then
+    raise exception 'TEST BAŞARISIZ: B için okunmamış/son mesaj yanlış';
+  end if;
+  if public.get_unread_message_count() <> 1 then raise exception 'TEST BAŞARISIZ: B toplam okunmamış 1 değil'; end if;
+  perform public.mark_conversation_read(v_conv);
+  if public.get_unread_message_count() <> 0 then raise exception 'TEST BAŞARISIZ: B okundu sonrası sıfır değil'; end if;
+  foreach v_t in array array['', '   ', E'\n\t ', repeat('a', 1001)] loop
+    v_ok := false;
+    begin
+      perform public.send_message(v_conv, v_t);
+    exception when invalid_parameter_value then v_ok := true; end;
+    if not v_ok then raise exception 'TEST BAŞARISIZ: geçersiz gövde kabul edildi (uzunluk %)', length(v_t); end if;
+  end loop;
+  v_ok := false;
+  begin
+    perform public.send_message(v_conv, null);
+  exception when invalid_parameter_value then v_ok := true; end;
+  if not v_ok then raise exception 'TEST BAŞARISIZ: null gövde kabul edildi'; end if;
+  perform public.send_message(v_conv, repeat('a', 1000));
+  perform public.send_message(v_conv, E'\n x \n');
+  reset role;
+  if not exists (select 1 from messages where conversation_id = v_conv and body = 'x') then
+    raise exception 'TEST BAŞARISIZ: satır sonlu gövde btrim edilmedi';
+  end if;
+
+  update listings set status = 'sold' where id = l1;
+  perform set_config('request.jwt.claims', json_build_object('sub', v_b, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  if public.start_conversation(l1, 'hala duruyor mu') is distinct from v_conv then
+    raise exception 'TEST BAŞARISIZ: satılmış ilanda mevcut konuşma devam etmedi';
+  end if;
+  perform public.send_message(v_conv, 'satıldı mı');
+  reset role;
+  perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  perform public.send_message(v_conv, 'satıldı');
+  reset role;
+  update listings set status = 'active' where id = l1;
+
+  perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  perform public.send_message(v_conv, 'engelden önce');
+  reset role;
+  perform set_config('request.jwt.claims', json_build_object('sub', v_b, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  if public.get_unread_message_count() < 1 then raise exception 'TEST BAŞARISIZ: engel öncesi B okunmamışı yok'; end if;
+  insert into blocks (blocker_id, blocked_id) values (v_b, v_a);
+  foreach v_t in array array['send', 'start'] loop
+    v_ok := false;
+    begin
+      if v_t = 'send' then
+        perform public.send_message(v_conv, 'engelli');
+      else
+        perform public.start_conversation(l6, 'engelli');
+      end if;
+    exception when insufficient_privilege then v_ok := true; end;
+    if not v_ok then raise exception 'TEST BAŞARISIZ: engelleyen yazabildi (%)', v_t; end if;
+  end loop;
+  select count(*) into v_n from public.list_conversations();
+  if v_n <> 0 then raise exception 'TEST BAŞARISIZ: engelleyenin listesinde konuşma görünüyor'; end if;
+  if public.get_unread_message_count() <> 0 then raise exception 'TEST BAŞARISIZ: gizli konuşmanın okunmamışı toplama girdi (engelleyen B)'; end if;
+  select count(*) into v_n from messages where conversation_id = v_conv;
+  if v_n < 5 then raise exception 'TEST BAŞARISIZ: engel sonrası geçmiş görünmüyor (%)', v_n; end if;
+  reset role;
+  perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  v_ok := false;
+  begin
+    perform public.send_message(v_conv, 'engellenen yazıyor');
+  exception when insufficient_privilege then v_ok := true; end;
+  if not v_ok then raise exception 'TEST BAŞARISIZ: engellenen yazabildi'; end if;
+  select * into r from public.list_conversations();
+  if not found then raise exception 'TEST BAŞARISIZ: liste satırı yok'; end if;
+  if r.conversation_id is distinct from v_conv or r.can_send is not false then
+    raise exception 'TEST BAŞARISIZ: engellenenin listesinde konuşma ya da can_send yanlış';
+  end if;
+  select count(*) into v_n from messages where conversation_id = v_conv;
+  if v_n < 5 then raise exception 'TEST BAŞARISIZ: engellenen geçmişi göremiyor'; end if;
+  reset role;
+  perform set_config('request.jwt.claims', json_build_object('sub', v_b, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  delete from blocks where blocker_id = v_b and blocked_id = v_a;
+  perform public.send_message(v_conv, 'engel kalktı');
+  select count(*) into v_n from public.list_conversations();
+  if v_n <> 1 then raise exception 'TEST BAŞARISIZ: engel kalkınca konuşma listeye dönmedi'; end if;
+  reset role;
+
+  perform set_config('request.jwt.claims', json_build_object('sub', v_b, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  perform public.send_message(v_conv, 'engelden önce 2');
+  reset role;
+  select count(*) into v_raw from messages m join conversations c on c.id = m.conversation_id
+    where c.id = v_conv and m.sender_id = v_b and m.created_at > coalesce(c.seller_last_read_at, '-infinity');
+  if v_raw < 1 then raise exception 'TEST BAŞARISIZ: hazırlık: A için okunmamış mesaj yok'; end if;
+  perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  if public.get_unread_message_count() <> v_raw then raise exception 'TEST BAŞARISIZ: engel öncesi A okunmamışı % (beklenen %)', public.get_unread_message_count(), v_raw; end if;
+  insert into blocks (blocker_id, blocked_id) values (v_a, v_b);
+  select count(*) into v_n from public.list_conversations();
+  if v_n <> 0 then raise exception 'TEST BAŞARISIZ: engelleyen A''nın listesinde konuşma görünüyor'; end if;
+  if public.get_unread_message_count() <> 0 then raise exception 'TEST BAŞARISIZ: gizli konuşmanın okunmamışı toplama girdi (engelleyen A)'; end if;
+  v_ok := false;
+  begin
+    perform public.send_message(v_conv, 'engelleyen yazıyor');
+  exception when insufficient_privilege then v_ok := true; end;
+  if not v_ok then raise exception 'TEST BAŞARISIZ: engelleyen A yazabildi'; end if;
+  reset role;
+  perform set_config('request.jwt.claims', json_build_object('sub', v_b, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  v_ok := false;
+  begin
+    perform public.send_message(v_conv, 'engellenen B yazıyor');
+  exception when insufficient_privilege then v_ok := true; end;
+  if not v_ok then raise exception 'TEST BAŞARISIZ: A''nın engellediği B yazabildi'; end if;
+  select * into r from public.list_conversations();
+  if not found then raise exception 'TEST BAŞARISIZ: liste satırı yok'; end if;
+  if r.conversation_id is distinct from v_conv or r.can_send is not false then
+    raise exception 'TEST BAŞARISIZ: B''nin listesinde konuşma ya da can_send yanlış (A engelledi)';
+  end if;
+  reset role;
+  perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  delete from blocks where blocker_id = v_a and blocked_id = v_b;
+  perform public.send_message(v_conv, 'engel kalktı 2');
+  select count(*) into v_n from public.list_conversations();
+  if v_n <> 1 then raise exception 'TEST BAŞARISIZ: A engeli kaldırınca konuşma dönmedi'; end if;
+  reset role;
+
+  set local role anon;
+  foreach v_t in array array[
+    'select count(*) from public.conversations',
+    'select count(*) from public.messages',
+    'select public.list_conversations()',
+    'select public.get_unread_message_count()',
+    'select public.start_conversation(null, ''x'')',
+    'select public.send_message(null, ''x'')',
+    'select public.mark_conversation_read(null)'
+  ] loop
+    v_ok := false;
+    begin
+      execute v_t;
+    exception when insufficient_privilege then v_ok := true; end;
+    if not v_ok then raise exception 'TEST BAŞARISIZ: anon erişebildi: %', v_t; end if;
+  end loop;
+  reset role;
+  perform set_config('request.jwt.claims', '{}', true);
+  set local role authenticated;
+  foreach v_t in array array[
+    'select public.list_conversations()',
+    'select public.get_unread_message_count()',
+    'select public.start_conversation(null, ''x'')',
+    'select public.send_message(null, ''x'')',
+    'select public.mark_conversation_read(null)'
+  ] loop
+    v_ok := false;
+    begin
+      execute v_t;
+    exception when insufficient_privilege then v_ok := true; end;
+    if not v_ok then raise exception 'TEST BAŞARISIZ: oturumsuz çağrı hata vermedi: %', v_t; end if;
+  end loop;
+  reset role;
+  perform set_config('request.jwt.claims', json_build_object('sub', v_b, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  v_ok := false;
+  begin
+    perform public.are_blocked(v_a, v_b);
+  exception when insufficient_privilege then v_ok := true; end;
+  if not v_ok then raise exception 'TEST BAŞARISIZ: istemci are_blocked çağırabildi'; end if;
+  reset role;
+
+  for r in
+    select p.proname, p.prosecdef, array_to_string(p.proconfig, ',') as cfg, p.proacl::text as acl
+    from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public'
+      and p.proname in ('start_conversation', 'send_message', 'mark_conversation_read', 'list_conversations', 'get_unread_message_count', 'are_blocked')
+  loop
+    if not r.prosecdef then raise exception 'TEST BAŞARISIZ: % security definer değil', r.proname; end if;
+    if r.cfg is null or r.cfg not like '%search_path=%' then raise exception 'TEST BAŞARISIZ: % search_path ayarlı değil', r.proname; end if;
+    if r.acl is null or r.acl ~ '(^|[{,])=X/' or r.acl ~ '(^|[{,])anon=' then raise exception 'TEST BAŞARISIZ: % public/anon execute yetkisi var (%)', r.proname, r.acl; end if;
+    if r.proname = 'are_blocked' and r.acl ~ '(^|[{,])authenticated=' then raise exception 'TEST BAŞARISIZ: are_blocked authenticated''a açık'; end if;
+    if r.proname <> 'are_blocked' and r.acl !~ '(^|[{,])authenticated=X/' then raise exception 'TEST BAŞARISIZ: % authenticated''a açık değil', r.proname; end if;
+  end loop;
+
+  foreach v_t in array array[
+    format('insert into messages (conversation_id, sender_id, body) values (%L, %L, '' x'')', v_conv, v_b),
+    format('insert into messages (conversation_id, sender_id, body) values (%L, %L, %L)', v_conv, v_b, repeat('a', 1001)),
+    format('insert into messages (conversation_id, sender_id, body) values (%L, %L, '''')', v_conv, v_b),
+    format('insert into conversations (listing_id, buyer_id, seller_id, listing_title) values (%L, %L, %L, ''x'')', l6, v_a, v_a),
+    format('insert into conversations (listing_id, buyer_id, seller_id, listing_title) values (%L, %L, %L, ''x'')', l1, v_b, v_a)
+  ] loop
+    v_ok := false;
+    begin
+      execute v_t;
+    exception when check_violation or unique_violation then v_ok := true; end;
+    if not v_ok then raise exception 'TEST BAŞARISIZ: kısıt çalışmadı: %', v_t; end if;
+  end loop;
+
+  select count(*) into v_n from pg_publication_tables
+  where pubname = 'supabase_realtime' and schemaname = 'public' and tablename in ('conversations', 'messages');
+  if v_n <> 2 then raise exception 'TEST BAŞARISIZ: realtime yayınında conversations ve messages yok (%)', v_n; end if;
+
+  perform set_config('request.jwt.claims', json_build_object('sub', v_b, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  v_conv2 := public.start_conversation(l5, 'merhaba 5');
+  reset role;
+  delete from listings where id = l5;
+  if not exists (select 1 from conversations where id = v_conv2 and listing_id is null and listing_title = 'İlan 5') then
+    raise exception 'TEST BAŞARISIZ: ilan silinince konuşma/başlık kopyası korunmadı';
+  end if;
+  perform set_config('request.jwt.claims', json_build_object('sub', v_b, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  perform public.send_message(v_conv2, 'ilan silindi ama yazışma sürüyor');
+  reset role;
+
+  delete from auth.users where id = v_a;
+  if exists (select 1 from conversations where seller_id = v_a or buyer_id = v_a) then
+    raise exception 'TEST BAŞARISIZ: hesap silinince konuşmalar kaldı';
+  end if;
+  if exists (select 1 from messages where conversation_id in (v_conv, v_conv2)) then
+    raise exception 'TEST BAŞARISIZ: hesap silinince mesajlar kaldı';
+  end if;
+  if not exists (select 1 from profiles where id = v_b) then
+    raise exception 'TEST BAŞARISIZ: B''nin profili silindi';
+  end if;
+
+  raise exception 'TÜM TESTLER GEÇTİ (geri alındı)';
+end $$;
+```
+
 ## Bilinen eksik
 - İlan silme akışı (`deleteListing`) önce ilanı `removed` yapar, sonra storage dosyalarını (tam kopya + thumb), sonra ilan satırını siler. Araya hata girerse ilan gizli "Kaldırıldı" olarak kalır ve tekrar silinebilir; yetim dosya bırakmaz. Kalan boşluk: uygulama silme akışı başlamadan, fotoğraf yükleme sırasında kapanırsa (oluşturma/düzenleme) yüklenmiş ama hiçbir satıra bağlanmamış dosyalar kalabilir; şimdilik temizleyen bir iş yok.

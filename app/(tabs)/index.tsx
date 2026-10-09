@@ -14,6 +14,7 @@ import {
   type AppliedFilters,
 } from '@/components/listing/FeedFilterSheet';
 import { ListingCardCompact } from '@/components/listing/ListingCardCompact';
+import { NearbyStrip } from '@/components/listing/NearbyStrip';
 import { ListingSkeleton } from '@/components/listing/ListingSkeleton';
 import { useBlocksVersion } from '@/hooks/useBlocksVersion';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
@@ -208,9 +209,7 @@ export default function HomeScreen() {
                       {location.district} / {location.city}
                     </Text>
                   </View>
-                  {nearby.items.map((item) => (
-                    <ListingCardCompact key={item.id} item={item} onPress={open} />
-                  ))}
+                  <NearbyStrip items={nearby.items} onOpen={open} />
                 </View>
               ) : null}
               <View style={styles.listHeading}>

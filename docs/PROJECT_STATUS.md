@@ -304,6 +304,10 @@ Ekranlar: `listing/[id].tsx` (butonlar `OwnerActions`), `listing/edit/[id].tsx`.
 - Orijinaller `assets/_kaynak/` altında; `assets/CREDITS.md` güncellendi.
 - **Görsel boyut tuzağı (düzeltildi):** `require` ile gelen görselde React Native stilin başına görselin kendi `width/height` değerini ekler (`Image.ios.js`); `StyleSheet.absoluteFill` kapsayıcıyı doldurmaz, görsel kendi piksel boyutunda çizilip kırpılır. Kapsayıcıyı dolduran `require` görselleri `src/constants/imageStyles.ts` içindeki `fillImage` stilini kullanır (kategori kartları, tanıtım slayt 1/3, konum şeridi). `{ uri }` ile gelen uzak görseller etkilenmez.
 
+### Ana Sayfa "Sana en yakın ilanlar" şeridi (UI, kod yazıldı; simülatörde ilk bakış yapıldı, ayrıntılı test yok)
+- Alt alta 5 `ListingCardCompact` yerine yatay kaydırmalı büyük kart şeridi: `NearbyStrip` (`FlatList horizontal`, kart genişliği ekranın %58'i, `snapToInterval` + `decelerationRate="fast"`, kenara taşan negatif kenar boşluğu) ve `ListingCardTile` (4:3 fotoğraf tam boyuttan `path`, arkada `CoverPlaceholder`; sağ üstte yarı saydam zeminli kalp; fiyat, başlık, il/ilçe, ırk · yaş · kilo; `minHeight` ile kart yükseklikleri eşit). `ListingCardCompact` ve `ListingCard`'a dokunulmadı.
+- Gizlenme koşulları, `useNearbyListings`, `fetchNearbyListings` ve `LIST_SELECT` değişmedi. Kalp durumu `FavoritesProvider`'da ortak: şeritte ve ana listede aynı ilanın kalbi birlikte güncellenir.
+
 ## 8. Feed ve sayfalama
 
 - `fetchListings(FeedFilters & {page})`: `status = active` ve `expires_at > now` (RLS'e ek olarak istemcide de süzülür); `created_at desc, id desc`; `range(page*12, +11)`; her ilan için `listing_images` embed'i `position` sırasıyla `limit(1)` (yalnız kapak). İsteğe bağlı filtreler: kategori, il (`eq city`), fiyat alt/üst (`gte`/`lte`; boş ya da 0 = sınır yok), başlık araması. `hasMore = dönen == PAGE_SIZE (12)`.

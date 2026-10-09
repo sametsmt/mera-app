@@ -57,7 +57,7 @@ export function WelcomeScreen() {
       <StatusBar style="dark" />
 
       <View style={styles.hero}>
-        <BrandLogo tone="onLight" size="sm" showSlogan={false} />
+        <BrandLogo tone="onLight" size="md" showSlogan={false} />
         <View
           style={[styles.circle, { width: circle, height: circle, borderRadius: circle / 2 }]}
           accessibilityElementsHidden

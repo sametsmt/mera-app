@@ -61,7 +61,7 @@ export function SlideOne({ width, height, topInset, bottomInset }: SlideProps) {
       <ScrimStack fractions={[0.55, 0.42, 0.3]} />
 
       <View style={[styles.logoBox, { top: topInset + 56 }]}>
-        <BrandLogo tone="onLight" align="start" />
+        <BrandLogo tone="onLight" size="lg" align="start" />
       </View>
 
       <View style={[styles.bottomBlock, { bottom: bottomInset + CONTROLS_SPACE }]}>

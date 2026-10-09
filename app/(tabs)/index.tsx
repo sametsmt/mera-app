@@ -110,7 +110,7 @@ export default function HomeScreen() {
     <View style={styles.root}>
       <View style={[styles.header, { paddingTop: insets.top + spacing.sm }]}>
         <View style={styles.topRow}>
-          <BrandLogo tone="onLight" size="sm" layout="inline" showMark={false} />
+          <BrandLogo tone="onLight" size="sm" align="start" showSlogan={false} />
           <Pressable
             // typedRoutes tipleri dev server ile üretilir; yeni rotalar ilk başlatmaya kadar tipte yoktur.
             onPress={() => router.push('/favorites' as Href)}

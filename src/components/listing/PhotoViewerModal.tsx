@@ -1,8 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   FlatList,
-  Image,
   Modal,
   Pressable,
   StyleSheet,
@@ -12,8 +11,10 @@ import {
   type NativeScrollEvent,
   type NativeSyntheticEvent,
 } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { ZoomableImage } from '@/components/listing/ZoomableImage';
 import { colors, fontSize, spacing } from '@/theme';
 
 type Props = {
@@ -31,6 +32,13 @@ export function PhotoViewerModal({ visible, urls, startIndex, onClose, onIndexCh
   const [index, setIndex] = useState(startIndex);
   const lastStart = useRef(startIndex);
   const listRef = useRef<FlatList<string>>(null);
+  // Görüntülenen fotoğraf yakınlaşmışken yatay kaydırma kapanır (fotoğraf sürüklenir).
+  const [zoomed, setZoomed] = useState(false);
+
+  // Görüntüleyici kapanınca yakınlaşma durumu sıfırlanır (sayfalar zaten yeniden oluşur).
+  useEffect(() => {
+    if (!visible) setZoomed(false);
+  }, [visible]);
 
   if (visible && lastStart.current !== startIndex) {
     lastStart.current = startIndex;
@@ -40,6 +48,7 @@ export function PhotoViewerModal({ visible, urls, startIndex, onClose, onIndexCh
   const change = useCallback(
     (next: number) => {
       setIndex(next);
+      setZoomed(false); // sayfa değişince yakınlaşma sıfırlanır (önceki sayfa etkinliğini yitirince kendini sıfırlar)
       onIndexChange?.(next);
     },
     [onIndexChange],
@@ -61,7 +70,8 @@ export function PhotoViewerModal({ visible, urls, startIndex, onClose, onIndexCh
 
   return (
     <Modal visible={visible} animationType="fade" onRequestClose={onClose} statusBarTranslucent>
-      <View style={styles.root}>
+      {/* Modal ayrı bir kök oluşturur: gesture-handler için kendi GestureHandlerRootView'i gerekir. */}
+      <GestureHandlerRootView style={styles.root}>
         <FlatList
           ref={listRef}
           data={urls}
@@ -69,13 +79,21 @@ export function PhotoViewerModal({ visible, urls, startIndex, onClose, onIndexCh
           horizontal
           pagingEnabled
           showsHorizontalScrollIndicator={false}
+          scrollEnabled={!zoomed}
+          extraData={index}
           initialScrollIndex={Math.min(startIndex, Math.max(urls.length - 1, 0))}
           getItemLayout={(_, i) => ({ length: width, offset: width * i, index: i })}
           onMomentumScrollEnd={onScrollEnd}
-          renderItem={({ item }) => (
-            <View style={{ width, height }}>
-              <Image source={{ uri: item }} style={styles.image} resizeMode="contain" />
-            </View>
+          renderItem={({ item, index: i }) => (
+            <ZoomableImage
+              uri={item}
+              width={width}
+              height={height}
+              active={visible && i === index}
+              onZoomChange={(z) => {
+                if (i === index) setZoomed(z);
+              }}
+            />
           )}
         />
         <Pressable
@@ -111,14 +129,13 @@ export function PhotoViewerModal({ visible, urls, startIndex, onClose, onIndexCh
             {index + 1}/{urls.length}
           </Text>
         ) : null}
-      </View>
+      </GestureHandlerRootView>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.black },
-  image: { width: '100%', height: '100%' },
   close: {
     position: 'absolute',
     right: spacing.md,

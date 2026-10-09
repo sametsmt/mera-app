@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppleSignInButton } from '@/components/AppleSignInButton';
 import { BrandLogo } from '@/components/brand/BrandLogo';
 import { Button } from '@/components/Button';
-import { ONBOARDING_IMAGES, TEMP_ART_EMOJI } from '@/constants/onboardingImages';
+import { ONBOARDING_IMAGES } from '@/constants/onboardingImages';
 import {
   appleSignInSupported,
   signInWithApple,
@@ -18,6 +18,9 @@ import {
 import { colors, fontSize, spacing } from '@/theme';
 
 type Provider = 'google' | 'apple';
+
+// welcome-animals.png: 900×1125.
+const IMAGE_RATIO = 1125 / 900;
 
 // Hoş geldin / giriş ekranı. Giriş mantığı (run, busy, error, düğmeler) eski login.tsx'ten birebir taşındı;
 // yalnızca görünüm yenilendi.
@@ -45,6 +48,7 @@ export function WelcomeScreen() {
 
   const image = ONBOARDING_IMAGES.welcome;
   const circle = Math.min(width * 0.68, 280);
+  const imageWidth = circle * 0.95;
 
   return (
     <ScrollView
@@ -62,15 +66,13 @@ export function WelcomeScreen() {
           style={[styles.circle, { width: circle, height: circle, borderRadius: circle / 2 }]}
           accessibilityElementsHidden
           importantForAccessibility="no-hide-descendants">
-          {image ? (
-            <Image source={image} style={styles.circleImage} resizeMode="cover" accessible={false} />
-          ) : (
-            <>
-              <Text style={[styles.emoji, styles.emojiCenter]}>{TEMP_ART_EMOJI.welcome.center}</Text>
-              <Text style={[styles.emoji, styles.emojiLeft]}>{TEMP_ART_EMOJI.welcome.left}</Text>
-              <Text style={[styles.emoji, styles.emojiRight]}>{TEMP_ART_EMOJI.welcome.right}</Text>
-            </>
-          )}
+          {/* Görsel şeffaf: dairenin içinde alttan kırpılır, dikdörtgen kenarı görünmez. */}
+          <Image
+            source={image}
+            style={{ position: 'absolute', width: imageWidth, height: imageWidth * IMAGE_RATIO, left: (circle - imageWidth) / 2, top: circle * 0.1 }}
+            resizeMode="cover"
+            accessible={false}
+          />
         </View>
       </View>
 
@@ -140,15 +142,8 @@ const styles = StyleSheet.create({
   hero: { alignItems: 'center', gap: spacing.lg },
   circle: {
     backgroundColor: colors.softGreen,
-    alignItems: 'center',
-    justifyContent: 'center',
     overflow: 'hidden',
   },
-  circleImage: { width: '100%', height: '100%' },
-  emoji: { position: 'absolute', textAlign: 'center' },
-  emojiCenter: { fontSize: 110 },
-  emojiLeft: { fontSize: 64, left: '10%', bottom: '14%' },
-  emojiRight: { fontSize: 56, right: '10%', bottom: '14%' },
   body: { gap: spacing.sm },
   title: { fontSize: 32, lineHeight: 38, fontWeight: '800', color: colors.text },
   subtitle: { fontSize: fontSize.md, lineHeight: 22, color: colors.textMuted },

@@ -218,7 +218,7 @@ Ekranlar: `listing/[id].tsx` (butonlar `OwnerActions`), `listing/edit/[id].tsx`.
 - **Slayt 3:** "Ara" ve "WhatsApp" yalnızca süstür: `Pressable`/`onPress` yok, dokunmaya ve erişilebilirliğe kapalı.
 - **Hoş geldin (`WelcomeScreen`):** giriş mantığı (`run`, `busy`, `error`, Google düğmesi, yerel Apple düğmesi yalnızca iOS, `socialAuthSupported`) eski `login.tsx`'ten birebir taşındı. Yasal metin ve iki bağlantı korundu (çalıştıkları koddan çıkarım, denenmedi).
 - **Uygulanmayanlar (referansta var):** e-posta ile devam et, "veya" ayırıcısı, "Hesabın yok mu? Kayıt ol", "Giriş yapmadan keşfet", konum ekranı, slayt 2'deki 4 adımlı sihirbaz görseli.
-- **Geçici öğeler:** slayt 2 ve Hoş geldin hâlâ emoji/düz zeminde (`src/constants/onboardingImages.ts`); slayt 1 ve 3 gerçek görsele geçti (aşağıda "Giriş görselleri"); logo yalnızca "MERA" yazısı (`BrandLogo`: kalın 800, büyük harf, geniş harf aralığı, uygulama ikonuyla tutarlı; sarı M karosu kaldırıldı, referanstaki yaprak simgesi eklenmedi; boyutlar `sm` 20 px/aralık 3 Ana Sayfa, `md` 40/7 Hoş geldin, `lg` 48/8 tanıtım slayt 1; zemin açıksa `#2E7D32`, koyuysa beyaz); başlık vurgu renkleri (`limeOnDark #C5E063`, `headlineOnLight #1B5E20`) referanstan gözle **tahmin**, `src/theme/index.ts`'te tek yerde.
+- **Geçici öğeler:** yalnızca slayt 2 hâlâ emoji/düz zeminde (`src/constants/onboardingImages.ts`); slayt 1, 3, Hoş geldin ve konum ekranı gerçek görsele geçti (aşağıda "Giriş görselleri"); logo yalnızca "MERA" yazısı (`BrandLogo`: kalın 800, büyük harf, geniş harf aralığı, uygulama ikonuyla tutarlı; sarı M karosu kaldırıldı, referanstaki yaprak simgesi eklenmedi; boyutlar `sm` 20 px/aralık 3 Ana Sayfa, `md` 40/7 Hoş geldin, `lg` 48/8 tanıtım slayt 1; zemin açıksa `#2E7D32`, koyuysa beyaz); başlık vurgu renkleri (`limeOnDark #C5E063`, `headlineOnLight #1B5E20`) referanstan gözle **tahmin**, `src/theme/index.ts`'te tek yerde.
 
 ### Tema ve alt çubuk (UI, kod yazıldı; UI denenmedi)
 
@@ -294,6 +294,9 @@ Ekranlar: `listing/[id].tsx` (butonlar `OwnerActions`), `listing/edit/[id].tsx`.
 ### Giriş görselleri (UI, kod yazıldı; UI denenmedi)
 - **Kaynak ve boyut:** yapay zekâ ile üretilmiş görseller (`assets/CREDITS.md`). Orijinaller `assets/_kaynak/` altında, `.gitignore`'da. Uygulamada kullanılanlar: `onboarding-kesfet.jpg` ve `onboarding-iletisim.jpg` (1024×1536, JPEG %80, ~120-140 KB), `location-farm.jpg` (1080 px genişlik, ~270 KB), `welcome-animals.png` (900 px genişlik, şeffaf, ~1,6 MB).
 - **Slayt 1 ve 3:** tam ekran `cover` zemin. Yeni paket yok: `FadeScrim` (`src/components/onboarding/`) ince şeritlerle yumuşak geçiş çizer. Slayt 1: üstte açık sis (beyaz, tepe α0,6; MERA yeşil kalır) + altta koyu geçiş (tepe α0,55). Slayt 3: üstte koyu geçiş (tepe α0,6) + altta hafif geçiş (α0,3). Slayt 2 değişmedi.
+- **`FadeScrim` (düzeltme):** yan yana şeritler kesirli piksel sınırında çizgi bırakıyordu; şimdi kenardan uzanan 64 üst üste katman (bileşik opaklık hedef eğriye göre hesaplanır), sınır çizgisi yok.
+- **Hoş geldin:** şeffaf hayvan görseli yeşil (`softGreen`) dairenin içinde, alttan kırpılır (görsel genişliği dairenin %95'i, üstten %10 boşluk). Halo temizliği yapılmadı (açık yeşil zeminde belirgin değil).
+- **Konum ekranı (`app/location-setup.tsx`):** çiftlik görseli içeriğin en altında tam genişlik şerit (en fazla 220 px + alt güvenli alan, üstü beyaza eriyen geçiş). Ekran yüksekliği < 740 (iPhone SE vb.) ya da klavye açıkken gizlenir; içerik sıkışmaz.
 - **Kontrast (390×844 simülasyonu, 59 px üst boşluk; gerçek cihazda ölçülmedi):** slayt 1 logo ort. 4,16:1 (en kötü 4,05); slayt 1 alt metin ort. 12,6:1 (piksellerin ~%1'i 4,5 altında); slayt 3 üst metin ort. 10,9:1 (4,5 altı <%1).
 
 ## 8. Feed ve sayfalama

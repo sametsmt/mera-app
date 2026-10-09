@@ -5,12 +5,12 @@ import type { ImageSourcePropType } from 'react-native';
 // Var olmayan bir dosyaya require yazma: bundle bozulur.
 export type OnboardingArtKey = 'slide1' | 'slide2' | 'slide3' | 'welcome';
 
-export const ONBOARDING_IMAGES: Record<'slide1' | 'slide3', ImageSourcePropType> &
-  Record<'slide2' | 'welcome', ImageSourcePropType | null> = {
+export const ONBOARDING_IMAGES: Record<'slide1' | 'slide3' | 'welcome', ImageSourcePropType> &
+  Record<'slide2', ImageSourcePropType | null> = {
   slide1: require('../../assets/images/onboarding-kesfet.jpg'),
   slide2: null,
   slide3: require('../../assets/images/onboarding-iletisim.jpg'),
-  welcome: null,
+  welcome: require('../../assets/images/welcome-animals.png'),
 };
 
 // GEÇİCİ: gerçek görselle değişecek. Görsel (yukarıdaki kaynak) verildiğinde bu emojiler gösterilmez.
@@ -20,5 +20,4 @@ export const TEMP_ART_EMOJI = {
     { key: 'kucukbas', label: 'Küçükbaş', emoji: '🐑' },
     { key: 'kanatli', label: 'Kanatlı', emoji: '🐓' },
   ],
-  welcome: { center: '🐄', left: '🐑', right: '🐓' },
 } as const;

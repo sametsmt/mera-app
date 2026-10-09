@@ -1,8 +1,10 @@
 import * as SplashScreen from 'expo-splash-screen';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { useReducedMotion } from 'react-native-reanimated';
 
+import { AnimatedSplash } from '@/components/AnimatedSplash';
 import { LocationGateError } from '@/components/location/LocationGateError';
 import { signOutAll } from '@/lib/socialAuth';
 import { AuthProvider, useAuth } from '@/providers/AuthProvider';
@@ -20,22 +22,48 @@ function RootNavigator() {
   const location = useLocation();
   const waiting = loading || (!session && !onboardingReady) || (!!session && location.status === 'loading');
 
-  useEffect(() => {
-    if (!waiting) SplashScreen.hideAsync().catch(() => {});
-  }, [waiting]);
+  // Açılış animasyonu örtüsü: veri arkada yüklenirken oynar. "Hareketi azalt" açıksa hiç çizilmez; native splash
+  // eskisi gibi veri hazır olunca kapanır. Örtü varken native splash örtünün ilk çiziminde kapanır.
+  const reduceMotion = useReducedMotion();
+  const [splashDone, setSplashDone] = useState(false);
+  const showSplash = !reduceMotion && !splashDone;
+  const hideNativeSplash = useCallback(() => {
+    SplashScreen.hideAsync().catch(() => {});
+  }, []);
+  const finishSplash = useCallback(() => setSplashDone(true), []);
 
-  // Oturum kontrolü (ve gerekirse bayrak okuması) bitene kadar splash açık kalır; hiçbir ekran render edilmez.
-  if (waiting) return null;
+  useEffect(() => {
+    if (reduceMotion && !waiting) hideNativeSplash();
+  }, [reduceMotion, waiting, hideNativeSplash]);
+
+  // Güvenlik: örtü hiç çizilemezse (ilk onLayout gelmezse) native splash sonsuza kadar açık kalmasın.
+  useEffect(() => {
+    if (!showSplash) return;
+    const t = setTimeout(hideNativeSplash, 3000);
+    return () => clearTimeout(t);
+  }, [showSplash, hideNativeSplash]);
+
+  // Örtü her dalda fragment'in 2. çocuğu: yer değiştirmediği için yeniden bağlanıp animasyon baştan başlamaz.
+  const splash = showSplash ? <AnimatedSplash ready={!waiting} onShown={hideNativeSplash} onFinish={finishSplash} /> : null;
+
+  // Oturum kontrolü (ve gerekirse bayrak okuması) bitene kadar hiçbir ekran render edilmez (örtü ya da native splash görünür).
+  if (waiting) return <>{null}{splash}</>;
 
   // Konum okunamadıysa uygulama ekranlarına geçilmez (konum zorunlu); yeniden dene ya da çıkış yap.
   if (session && location.status === 'error') {
-    return <LocationGateError onRetry={() => location.refresh()} onSignOut={() => signOutAll()} />;
+    return (
+      <>
+        <LocationGateError onRetry={() => location.refresh()} onSignOut={() => signOutAll()} />
+        {splash}
+      </>
+    );
   }
 
   // Oturumlu ama geçerli konumu olmayan (yeni ve eski serbest metin konumlu) kullanıcı konum ekranına düşer.
   const needsLocation = !!session && !location.hasLocation;
 
   return (
+    <>
     <Stack
       screenOptions={{
         headerShown: false,
@@ -93,6 +121,8 @@ function RootNavigator() {
         options={{ headerShown: true, title: 'Gizlilik Politikası', headerShadowVisible: false }}
       />
     </Stack>
+    {splash}
+    </>
   );
 }
 

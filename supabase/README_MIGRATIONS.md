@@ -739,5 +739,210 @@ end;
 $$;
 ```
 
+## 0008_profile_photo_phone.sql
+- **`profiles` kolon düzeyi SELECT:** tablo düzeyi `select` geri alınır; okunabilir kolonlar `id, full_name, avatar_url, account_type, city, district, created_at, updated_at`. Eski `phone` / `phone_verified` kolonları (0001'den kalma, hep null) ve ileride eklenecek kolonlar herkese açık olmaz. **İstemci `select('*')` kullanamaz** (izin hatası); `useProfile` açık kolon listesi kullanır. UPDATE yetkisi (`full_name, avatar_url, city, district`) değişmedi.
+- **`profile_private (user_id, phone, show_phone, updated_at)`:** numara ve "ilanlarımda göster" bayrağı. RLS: select/insert/update yalnızca sahibi. DELETE yok (hesap silinince cascade). `phone` normalize `05XXXXXXXXX` (check), numarasız `show_phone = true` olamaz (check). Doğrulama yok (SMS yok). Kolon yetkileri: select/insert `(user_id, phone, show_phone)`, update `(phone, show_phone)`. anon/public yok.
+- **`get_listing_phone(p_listing_id uuid) returns text`:** `security definer`, `set search_path = ''`. Numarayı yalnızca `show_phone = true` ve numara doluysa döndürür; ilan aktif ve süresi dolmamış ya da çağıranın kendi ilanı olmalı; çağıran satıcıyı engellemiş olmamalı (`listings_hide_blocked_sellers` ile aynı tek yönlü kural). Aksi halde `null` (varlık/sahip/engel bilgisi sızmaz). Oturumsuz çağrı `Oturum gerekli` (42501). `execute` yalnızca `authenticated`.
+- **`avatars` bucket:** public okuma, 1 MB, jpeg/png/webp. Yazma/silme yalnızca `{auth.uid()}/...`. UPDATE policy yok (her yükleme yeni dosya). Eski dosyayı istemci siler; hesap silinirken `src/lib/account.ts` `avatars/{uid}` klasörünü de siler.
+- **Mevcut kullanıcılar:** `profile_private` boş başlar (satır yok = numara yok, gösterim kapalı). Uygulama ilk kayıtta `upsert` eder. Davranış: `show_phone` kapalıyken ya da satır yokken ilan detayı eski `listings.contact_phone`'a düşer (varsa o numara görünmeye devam eder).
+- Çalıştırma: SQL Editor → New query → dosyayı yapıştır → Run. 0007'den sonra. **Henüz çalıştırılmadı; aşağıdaki test de çalıştırılmadı.**
+- Geri alma: dosyanın başındaki yorumda.
+
+### RLS ve fonksiyon testleri (0008)
+Tek `do` bloğu, sahte kullanıcılar A (satıcı) ve B (alıcı); sonda `raise exception` ile her şey geri alınır. Başarılıysa **`ERROR: TÜM TESTLER GEÇTİ (geri alındı)`**; `TEST BAŞARISIZ: …` bir kontrolün tutmadığını gösterir; başka bir hata beklenmedik bir durumdur.
+
+```sql
+do $$
+declare
+  v_a uuid := 'a8000000-0000-0000-0000-00000000000a';
+  v_b uuid := 'b8000000-0000-0000-0000-00000000000b';
+  v_l uuid := 'a8100000-0000-0000-0000-00000000000a';   -- A'nın aktif ilanı
+  v_cat int;
+  v_cls int;
+  v_n int;
+  v_t text;
+  v_ok boolean;
+  v_secdef boolean;
+  v_cfg text;
+  v_acl text;
+begin
+  -- Hazırlık (postgres rolüyle)
+  insert into auth.users (id, aud, role, email) values
+    (v_a, 'authenticated', 'authenticated', 'a8-test@example.invalid'),
+    (v_b, 'authenticated', 'authenticated', 'b8-test@example.invalid');
+  select cat.id, ac.id into v_cat, v_cls
+  from categories cat join animal_classes ac on ac.category_id = cat.id
+  where cat.slug = 'buyukbas' and ac.name = 'İnek';
+  insert into listings (id, seller_id, category_id, animal_class_id, title, price, city, district)
+  values (v_l, v_a, v_cat, v_cls, 'A ilanı', 1000, 'Konya', 'Selçuklu');
+  insert into profile_private (user_id, phone, show_phone) values (v_a, '05321234567', false);
+
+  -- ===== B (alıcı) olarak =====
+  perform set_config('request.jwt.claims', json_build_object('sub', v_b, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+
+  -- 1) A'nın profile_private satırı B'ye görünmez (doğrudan sorgu)
+  select count(*) into v_n from profile_private;
+  if v_n <> 0 then raise exception 'TEST BAŞARISIZ: B profile_private satırı görüyor (%)', v_n; end if;
+  select count(*) into v_n from profile_private where user_id = v_a;
+  if v_n <> 0 then raise exception 'TEST BAŞARISIZ: B, A''nın numara satırını görüyor'; end if;
+
+  -- 2) profiles.phone artık okunamaz (kolon düzeyi); görünüm kolonları okunur
+  v_ok := false;
+  begin
+    perform phone from profiles where id = v_a;
+  exception when insufficient_privilege then v_ok := true; end;
+  if not v_ok then raise exception 'TEST BAŞARISIZ: B profiles.phone okuyabiliyor'; end if;
+  v_ok := false;
+  begin
+    perform * from profiles where id = v_a;   -- select * tüm kolonları ister
+  exception when insufficient_privilege then v_ok := true; end;
+  if not v_ok then raise exception 'TEST BAŞARISIZ: profiles için select * izin veriyor (phone sızar)'; end if;
+  select count(*) into v_n from (select id, full_name, avatar_url, account_type, city, district, created_at from profiles where id = v_a) x;
+  if v_n <> 1 then raise exception 'TEST BAŞARISIZ: B görünüm kolonlarını okuyamıyor'; end if;
+
+  -- 3) show_phone = false iken RPC null
+  v_t := public.get_listing_phone(v_l);
+  if v_t is not null then raise exception 'TEST BAŞARISIZ: show_phone=false iken numara döndü: %', v_t; end if;
+
+  -- 4) B, A'nın satırına yazamaz / güncelleyemez
+  v_ok := false;
+  begin
+    insert into profile_private (user_id, phone) values (v_a, '05329999999');
+  exception when insufficient_privilege or unique_violation then v_ok := true; end;
+  if not v_ok then raise exception 'TEST BAŞARISIZ: B, A adına profile_private ekleyebildi'; end if;
+  update profile_private set show_phone = false, phone = '05329999999' where user_id = v_a;
+  get diagnostics v_n = row_count;
+  if v_n <> 0 then raise exception 'TEST BAŞARISIZ: B, A''nın satırını güncelledi (% satır)', v_n; end if;
+
+  -- 5) B kendi satırını yazabilir; check kısıtları çalışır
+  insert into profile_private (user_id, phone, show_phone) values (v_b, '05441112233', true);
+  v_ok := false;
+  begin
+    update profile_private set phone = '12345' where user_id = v_b;
+  exception when check_violation then v_ok := true; end;
+  if not v_ok then raise exception 'TEST BAŞARISIZ: geçersiz telefon biçimi kabul edildi'; end if;
+  v_ok := false;
+  begin
+    update profile_private set phone = null where user_id = v_b;   -- show_phone true iken numarasız olamaz
+  exception when check_violation then v_ok := true; end;
+  if not v_ok then raise exception 'TEST BAŞARISIZ: numarasız show_phone=true kabul edildi'; end if;
+  v_ok := false;
+  begin
+    update profile_private set user_id = v_a where user_id = v_b;   -- user_id kolon yetkisi yok
+  exception when insufficient_privilege then v_ok := true; end;
+  if not v_ok then raise exception 'TEST BAŞARISIZ: user_id güncellenebildi'; end if;
+  reset role;
+
+  -- ===== A numarayı göstermeyi açar (postgres rolüyle) =====
+  update profile_private set show_phone = true where user_id = v_a;
+
+  perform set_config('request.jwt.claims', json_build_object('sub', v_b, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+
+  -- 6) show_phone = true iken RPC numarayı döndürür
+  v_t := public.get_listing_phone(v_l);
+  if v_t is distinct from '05321234567' then raise exception 'TEST BAŞARISIZ: show_phone=true iken numara dönmedi (%)', coalesce(v_t, 'null'); end if;
+
+  -- 7) B satıcıyı engelleyince null
+  insert into blocks (blocker_id, blocked_id) values (v_b, v_a);
+  v_t := public.get_listing_phone(v_l);
+  if v_t is not null then raise exception 'TEST BAŞARISIZ: engellenen satıcının numarası döndü'; end if;
+  delete from blocks where blocker_id = v_b and blocked_id = v_a;
+  v_t := public.get_listing_phone(v_l);
+  if v_t is null then raise exception 'TEST BAŞARISIZ: engel kalkınca numara dönmedi'; end if;
+  reset role;
+
+  -- 8) süresi dolmuş ve removed ilan: B için null, A (sahip) için numara
+  update listings set expires_at = now() - interval '1 minute' where id = v_l;
+  perform set_config('request.jwt.claims', json_build_object('sub', v_b, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  if public.get_listing_phone(v_l) is not null then raise exception 'TEST BAŞARISIZ: süresi dolmuş ilanda B numarayı aldı'; end if;
+  reset role;
+  perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  if public.get_listing_phone(v_l) is distinct from '05321234567' then raise exception 'TEST BAŞARISIZ: sahip kendi (süresi dolmuş) ilanında numarayı alamadı'; end if;
+  reset role;
+  update listings set expires_at = now() + interval '30 days', status = 'removed' where id = v_l;
+  perform set_config('request.jwt.claims', json_build_object('sub', v_b, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  if public.get_listing_phone(v_l) is not null then raise exception 'TEST BAŞARISIZ: removed ilanda B numarayı aldı'; end if;
+  reset role;
+
+  -- 9) A kendi satırını güncelleyebilir
+  perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  update profile_private set phone = '05327654321' where user_id = v_a;
+  get diagnostics v_n = row_count;
+  if v_n <> 1 then raise exception 'TEST BAŞARISIZ: A kendi satırını güncelleyemedi'; end if;
+  reset role;
+
+  -- 10) anon: RPC çağıramaz, tabloyu okuyamaz; oturumsuz authenticated çağrı hata verir
+  set local role anon;
+  v_ok := false;
+  begin
+    perform public.get_listing_phone(v_l);
+  exception when insufficient_privilege then v_ok := true; end;
+  if not v_ok then raise exception 'TEST BAŞARISIZ: anon get_listing_phone çağırabildi'; end if;
+  v_ok := false;
+  begin
+    perform 1 from profile_private;
+  exception when insufficient_privilege then v_ok := true; end;
+  if not v_ok then raise exception 'TEST BAŞARISIZ: anon profile_private okuyabildi'; end if;
+  reset role;
+  perform set_config('request.jwt.claims', '{}', true);
+  set local role authenticated;
+  v_ok := false;
+  begin
+    perform public.get_listing_phone(v_l);
+  exception when insufficient_privilege then v_ok := true; end;
+  if not v_ok then raise exception 'TEST BAŞARISIZ: oturumsuz çağrı hata vermedi'; end if;
+  reset role;
+
+  -- 11) Fonksiyon özellikleri: security definer, search_path boş, anon execute yok
+  select p.prosecdef, array_to_string(p.proconfig, ','), p.proacl::text
+    into v_secdef, v_cfg, v_acl
+  from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+  where n.nspname = 'public' and p.proname = 'get_listing_phone';
+  if not v_secdef then raise exception 'TEST BAŞARISIZ: get_listing_phone security definer değil'; end if;
+  if v_cfg is null or v_cfg not like '%search_path=%' then raise exception 'TEST BAŞARISIZ: search_path ayarlı değil (%)', v_cfg; end if;
+  if v_acl like '%anon=%' or v_acl like '%=X/%' then raise exception 'TEST BAŞARISIZ: anon/public execute yetkisi var (%)', v_acl; end if;
+
+  -- 12) avatars bucket ve storage politikaları
+  if not exists (select 1 from storage.buckets where id = 'avatars' and public and file_size_limit = 1048576) then
+    raise exception 'TEST BAŞARISIZ: avatars bucket ayarı beklenen gibi değil';
+  end if;
+  insert into storage.objects (bucket_id, name) values ('avatars', v_a::text || '/old.jpg');   -- A'nın dosyası (postgres)
+  perform set_config('request.jwt.claims', json_build_object('sub', v_b, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  v_ok := false;
+  begin
+    insert into storage.objects (bucket_id, name) values ('avatars', v_a::text || '/evil.jpg');   -- A'nın klasörüne yazma
+  exception when insufficient_privilege then v_ok := true; end;
+  if not v_ok then raise exception 'TEST BAŞARISIZ: B, A''nın avatar klasörüne yazabildi'; end if;
+  insert into storage.objects (bucket_id, name) values ('avatars', v_b::text || '/me.jpg');   -- kendi klasörü: izinli
+  delete from storage.objects where bucket_id = 'avatars' and name = v_a::text || '/old.jpg';
+  get diagnostics v_n = row_count;
+  if v_n <> 0 then raise exception 'TEST BAŞARISIZ: B, A''nın avatar dosyasını sildi'; end if;
+  delete from storage.objects where bucket_id = 'avatars' and name = v_b::text || '/me.jpg';
+  get diagnostics v_n = row_count;
+  if v_n <> 1 then raise exception 'TEST BAŞARISIZ: B kendi avatar dosyasını silemedi'; end if;
+  reset role;
+  set local role anon;
+  v_ok := false;
+  begin
+    insert into storage.objects (bucket_id, name) values ('avatars', v_a::text || '/anon.jpg');
+  exception when insufficient_privilege then v_ok := true; end;
+  if not v_ok then raise exception 'TEST BAŞARISIZ: anon avatars''a yazabildi'; end if;
+  reset role;
+
+  -- 13) Hesap silinince profile_private gider (cascade)
+  delete from auth.users where id = v_a;
+  if exists (select 1 from profile_private where user_id = v_a) then raise exception 'TEST BAŞARISIZ: hesap silinince profile_private kaldı'; end if;
+
+  raise exception 'TÜM TESTLER GEÇTİ (geri alındı)';
+end $$;
+```
+
 ## Bilinen eksik
 - İlan silme akışı (`deleteListing`) önce ilanı `removed` yapar, sonra storage dosyalarını (tam kopya + thumb), sonra ilan satırını siler. Araya hata girerse ilan gizli "Kaldırıldı" olarak kalır ve tekrar silinebilir; yetim dosya bırakmaz. Kalan boşluk: uygulama silme akışı başlamadan, fotoğraf yükleme sırasında kapanırsa (oluşturma/düzenleme) yüklenmiş ama hiçbir satıra bağlanmamış dosyalar kalabilir; şimdilik temizleyen bir iş yok.

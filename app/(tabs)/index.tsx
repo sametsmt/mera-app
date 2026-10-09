@@ -23,6 +23,7 @@ import { useNearbyListings } from '@/hooks/useNearbyListings';
 import { useReferenceData } from '@/hooks/useReferenceData';
 import type { ListingListItem } from '@/lib/listings';
 import { MAX_SEARCH_LENGTH } from '@/lib/escapeLike';
+import { NEARBY_LIMIT } from '@/lib/nearby';
 import { useAuth } from '@/providers/AuthProvider';
 import { useLocation } from '@/providers/LocationProvider';
 import { colors, fontSize, radius, spacing, typeScale } from '@/theme';
@@ -203,11 +204,26 @@ export default function HomeScreen() {
             <>
               {nearby.items.length > 0 ? (
                 <View style={styles.nearby}>
-                  <View style={styles.listHeading}>
-                    <Text style={styles.listTitle}>Sana en yakın ilanlar</Text>
-                    <Text style={styles.listSub}>
-                      {location.district} / {location.city}
-                    </Text>
+                  <View style={[styles.listHeading, styles.headingRow]}>
+                    <View style={styles.headingText}>
+                      <Text style={styles.listTitle}>Sana en yakın ilanlar</Text>
+                      <Text style={styles.listSub}>
+                        {location.district} / {location.city}
+                      </Text>
+                    </View>
+                    {/* Şeritte 5 ilandan azı varsa şerit zaten tüm listeyi gösterir. */}
+                    {nearby.items.length >= NEARBY_LIMIT ? (
+                      <Pressable
+                        // typedRoutes tipleri dev server ile üretilir; yeni rotalar ilk başlatmaya kadar tipte yoktur.
+                        onPress={() => router.push('/nearby' as Href)}
+                        hitSlop={10}
+                        style={styles.seeAll}
+                        accessibilityRole="button"
+                        accessibilityLabel="Yakındaki tüm ilanları gör">
+                        <Text style={styles.seeAllText}>Tümünü gör</Text>
+                        <Ionicons name="chevron-forward" size={14} color={colors.primary} />
+                      </Pressable>
+                    ) : null}
                   </View>
                   <NearbyStrip items={nearby.items} onOpen={open} />
                 </View>
@@ -305,6 +321,11 @@ const styles = StyleSheet.create({
   badgeText: { fontSize: 11, fontWeight: '700', color: colors.white },
   nearby: { gap: CARD_GAP, marginBottom: spacing.sm },
   listHeading: { paddingTop: spacing.sm, paddingBottom: spacing.sm + 4, gap: 2 },
+  headingRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: spacing.sm },
+  headingText: { flex: 1, gap: 2 },
+  // Başlığın ilk satırıyla aynı hizada (başlık satır yüksekliği ~24, bağlantı ~18).
+  seeAll: { flexDirection: 'row', alignItems: 'center', gap: 2, marginTop: 3 },
+  seeAllText: { fontSize: typeScale.caption, fontWeight: '600', color: colors.primary },
   listTitle: { fontSize: typeScale.section, fontWeight: '800', color: colors.ink },
   listSub: { fontSize: typeScale.caption, color: colors.inkMuted },
   list: { padding: spacing.md, paddingBottom: spacing.xl },

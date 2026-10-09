@@ -57,6 +57,10 @@ function RootNavigator() {
           options={{ headerShown: true, title: 'Favorilerim', headerShadowVisible: false }}
         />
         <Stack.Screen
+          name="nearby"
+          options={{ headerShown: true, title: 'Sana Yakın İlanlar', headerShadowVisible: false }}
+        />
+        <Stack.Screen
           name="delete-account"
           options={{ headerShown: true, title: 'Hesabı Sil', headerShadowVisible: false }}
         />

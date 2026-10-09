@@ -14,6 +14,7 @@ import {
 import { Button } from '@/components/Button';
 import { EmptyState } from '@/components/EmptyState';
 import { ChatComposer } from '@/components/messages/ChatComposer';
+import { ListingThumb } from '@/components/messages/ListingThumb';
 import { MessageBubble } from '@/components/messages/MessageBubble';
 import { useChat } from '@/hooks/useChat';
 import { colors, fontSize, spacing, typeScale } from '@/theme';
@@ -80,12 +81,14 @@ export default function ChatScreen() {
             accessibilityLabel={`İlan: ${meta.listing_title}`}
             onPress={() => router.push({ pathname: '/listing/[id]', params: { id: meta.listing_id as string } })}
             style={styles.listing}>
+            <ListingThumb path={meta.listing_thumb_path} size={40} />
             <Text style={styles.listingText} numberOfLines={1}>
               {meta.listing_title}
             </Text>
           </Pressable>
         ) : (
           <View style={styles.listing}>
+            <ListingThumb path={meta.listing_thumb_path} size={40} />
             <Text style={styles.listingGone} numberOfLines={1}>
               {meta.listing_title} · İlan artık yayında değil
             </Text>
@@ -140,14 +143,17 @@ const styles = StyleSheet.create({
   error: { fontSize: fontSize.md, color: colors.danger, textAlign: 'center' },
   retry: { alignSelf: 'stretch', marginTop: spacing.md },
   listing: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm + 4,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
     backgroundColor: colors.card,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.line,
   },
-  listingText: { fontSize: typeScale.caption + 1, fontWeight: '600', color: colors.primary },
-  listingGone: { fontSize: typeScale.caption + 1, color: colors.inkMuted },
+  listingText: { flex: 1, fontSize: typeScale.caption + 1, fontWeight: '600', color: colors.primary },
+  listingGone: { flex: 1, fontSize: typeScale.caption + 1, color: colors.inkMuted },
   list: { paddingVertical: spacing.sm },
   footer: { paddingVertical: spacing.md, alignItems: 'center' },
   blocked: {

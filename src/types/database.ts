@@ -209,6 +209,8 @@ export type ConversationRow = {
   last_message_at: string;
   unread_count: number;
   can_send: boolean;
+  // 0011: ilanın ilk fotoğrafı (thumb, yoksa tam yol). İlan silinmişse ya da fotoğrafsızsa null.
+  listing_thumb_path: string | null;
 };
 
 export type Database = {

@@ -1,7 +1,7 @@
 import { memo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Avatar } from '@/components/Avatar';
+import { ListingThumb } from '@/components/messages/ListingThumb';
 import { UnreadBadge } from '@/components/messages/UnreadBadge';
 import { relativeTime } from '@/lib/format';
 import { colors, radius, spacing, typeScale } from '@/theme';
@@ -9,7 +9,7 @@ import type { ConversationRow as Row } from '@/types/database';
 
 type Props = { item: Row; userId: string | undefined; onPress: (id: string) => void };
 
-// Konuşma listesi satırı: karşı tarafın avatarı ve adı, ilan başlığı, son mesaj önizlemesi (düz metin), zaman, rozet.
+// Konuşma listesi satırı: ilanın fotoğrafı, karşı tarafın adı, ilan başlığı, son mesaj önizlemesi (düz metin), zaman, rozet.
 function ConversationRowBase({ item, userId, onPress }: Props) {
   const name = item.other_full_name?.trim() || 'Kullanıcı';
   const mine = item.last_message_sender_id === userId;
@@ -21,7 +21,7 @@ function ConversationRowBase({ item, userId, onPress }: Props) {
       accessibilityLabel={`${name}, ${item.listing_title}${unread ? `, ${item.unread_count} okunmamış mesaj` : ''}`}
       onPress={() => onPress(item.conversation_id)}
       style={({ pressed }) => [styles.row, pressed && { opacity: 0.85 }]}>
-      <Avatar uri={item.other_avatar_url} name={name} size={48} />
+      <ListingThumb path={item.listing_thumb_path} size={48} />
       <View style={styles.body}>
         <View style={styles.top}>
           <Text style={[styles.name, unread && styles.bold]} numberOfLines={1}>

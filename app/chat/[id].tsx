@@ -1,0 +1,161 @@
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  FlatList,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+
+import { Button } from '@/components/Button';
+import { EmptyState } from '@/components/EmptyState';
+import { ChatComposer } from '@/components/messages/ChatComposer';
+import { MessageBubble } from '@/components/messages/MessageBubble';
+import { useChat } from '@/hooks/useChat';
+import { colors, fontSize, spacing, typeScale } from '@/theme';
+
+// Sohbet ekranı (kök Stack, çubuksuz). Ters (inverted) liste: en yeni mesaj altta, yukarı kaydırınca eski sayfalar
+// yüklenir. Mesajlar düz metindir. Yazma kutusu yalnızca can_send iken; değilse genel metin.
+export default function ChatScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const router = useRouter();
+  const chat = useChat(String(id));
+  const wrapRef = useRef<View>(null);
+  const [offset, setOffset] = useState(0);
+
+  const title = chat.meta?.other_full_name?.trim() || 'Sohbet';
+
+  if (chat.loading) {
+    return (
+      <View style={styles.center}>
+        <Stack.Screen options={{ title: 'Sohbet' }} />
+        <ActivityIndicator color={colors.primary} />
+      </View>
+    );
+  }
+
+  if (chat.notFound) {
+    return (
+      <View style={styles.flex}>
+        <Stack.Screen options={{ title: 'Sohbet' }} />
+        <EmptyState
+          icon="chatbubble-outline"
+          title="Konuşma bulunamadı"
+          text="Bu konuşmaya erişemiyorsun ya da konuşma kaldırılmış olabilir."
+        />
+      </View>
+    );
+  }
+
+  if (chat.error || !chat.meta) {
+    return (
+      <View style={styles.center}>
+        <Stack.Screen options={{ title: 'Sohbet' }} />
+        <Text style={styles.error}>Mesajlar yüklenemedi. Tekrar dene.</Text>
+        <Button title="Tekrar dene" variant="outline" onPress={chat.retry} style={styles.retry} />
+      </View>
+    );
+  }
+
+  const meta = chat.meta;
+
+  return (
+    <View
+      ref={wrapRef}
+      style={styles.flex}
+      // Klavye kaydırma payı: ekran üstünden bu görünümün üstüne olan uzaklık (başlık yüksekliği).
+      onLayout={() => wrapRef.current?.measureInWindow((_x, y) => setOffset(y))}>
+      <Stack.Screen options={{ title }} />
+      <KeyboardAvoidingView
+        style={styles.flex}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        keyboardVerticalOffset={offset}>
+        {meta.listing_id ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`İlan: ${meta.listing_title}`}
+            onPress={() => router.push({ pathname: '/listing/[id]', params: { id: meta.listing_id as string } })}
+            style={styles.listing}>
+            <Text style={styles.listingText} numberOfLines={1}>
+              {meta.listing_title}
+            </Text>
+          </Pressable>
+        ) : (
+          <View style={styles.listing}>
+            <Text style={styles.listingGone} numberOfLines={1}>
+              {meta.listing_title} · İlan artık yayında değil
+            </Text>
+          </View>
+        )}
+
+        <FlatList
+          style={styles.flex}
+          data={chat.items}
+          keyExtractor={(m) => m.id}
+          renderItem={({ item }) => <MessageBubble message={item} mine={item.sender_id === chat.userId} />}
+          inverted
+          contentContainerStyle={styles.list}
+          ItemSeparatorComponent={() => <View style={{ height: 6 }} />}
+          onEndReached={chat.loadOlder}
+          onEndReachedThreshold={0.4}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+          ListFooterComponent={
+            chat.loadingOlder ? (
+              <ActivityIndicator style={styles.footer} color={colors.primary} />
+            ) : chat.olderError ? (
+              <Pressable onPress={chat.loadOlder} style={styles.footer} accessibilityRole="button">
+                <Text style={styles.error}>Daha eski mesajlar yüklenemedi. Tekrar dene</Text>
+              </Pressable>
+            ) : null
+          }
+        />
+
+        {chat.cannotSend ? (
+          <View style={styles.blocked}>
+            <Text style={styles.blockedText}>Bu konuşmaya şu an mesaj gönderilemiyor.</Text>
+          </View>
+        ) : (
+          <ChatComposer sending={chat.sending} error={chat.sendError} onSend={chat.send} />
+        )}
+      </KeyboardAvoidingView>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  flex: { flex: 1, backgroundColor: colors.background },
+  center: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: spacing.lg,
+    gap: spacing.sm,
+    backgroundColor: colors.background,
+  },
+  error: { fontSize: fontSize.md, color: colors.danger, textAlign: 'center' },
+  retry: { alignSelf: 'stretch', marginTop: spacing.md },
+  listing: {
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    backgroundColor: colors.card,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.line,
+  },
+  listingText: { fontSize: typeScale.caption + 1, fontWeight: '600', color: colors.primary },
+  listingGone: { fontSize: typeScale.caption + 1, color: colors.inkMuted },
+  list: { paddingVertical: spacing.sm },
+  footer: { paddingVertical: spacing.md, alignItems: 'center' },
+  blocked: {
+    padding: spacing.md,
+    alignItems: 'center',
+    backgroundColor: colors.card,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.line,
+  },
+  blockedText: { fontSize: fontSize.md, color: colors.inkMuted, textAlign: 'center' },
+});

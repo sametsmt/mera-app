@@ -175,6 +175,42 @@ export type BlockInsert = {
   blocked_id: string;
 };
 
+// 0009/0010: istemcinin okuyabildiği kolonlar. buyer_last_read_at / seller_last_read_at yetkisizdir: conversations ve
+// messages için select('*') KULLANMA, açık kolon listesi kullan. Yazma yalnızca RPC ile.
+export type Conversation = {
+  id: string;
+  listing_id: string | null;
+  buyer_id: string;
+  seller_id: string;
+  listing_title: string;
+  created_at: string;
+  last_message_at: string;
+};
+
+export type Message = {
+  id: string;
+  conversation_id: string;
+  sender_id: string;
+  body: string;
+  created_at: string;
+};
+
+// list_conversations / get_conversation dönüş satırı (aynı biçim).
+export type ConversationRow = {
+  conversation_id: string;
+  listing_id: string | null;
+  listing_title: string;
+  other_user_id: string;
+  other_full_name: string | null;
+  other_avatar_url: string | null;
+  is_buyer: boolean;
+  last_message_body: string | null;
+  last_message_sender_id: string | null;
+  last_message_at: string;
+  unread_count: number;
+  can_send: boolean;
+};
+
 export type Database = {
   public: {
     Tables: {
@@ -197,6 +233,18 @@ export type Database = {
             referencedColumns: ['id'];
           },
         ];
+      };
+      conversations: {
+        Row: Conversation;
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
+      messages: {
+        Row: Message;
+        Insert: never;
+        Update: never;
+        Relationships: [];
       };
       categories: {
         Row: Category;
@@ -338,6 +386,30 @@ export type Database = {
         Returns: undefined;
       };
       // 0008: ilan sahibinin numarası; yalnızca show_phone = true, ilan görünür ve iki yönlü engel yokken, aksi halde null.
+      start_conversation: {
+        Args: { p_listing_id: string; p_body: string };
+        Returns: string;
+      };
+      send_message: {
+        Args: { p_conversation_id: string; p_body: string };
+        Returns: string;
+      };
+      mark_conversation_read: {
+        Args: { p_conversation_id: string };
+        Returns: undefined;
+      };
+      list_conversations: {
+        Args: { p_limit?: number; p_before?: string | null };
+        Returns: ConversationRow[];
+      };
+      get_conversation: {
+        Args: { p_conversation_id: string };
+        Returns: ConversationRow[];
+      };
+      get_unread_message_count: {
+        Args: Record<string, never>;
+        Returns: number;
+      };
       get_listing_phone: {
         Args: { p_listing_id: string };
         Returns: string | null;

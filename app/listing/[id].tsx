@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { Stack, useFocusEffect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 
@@ -9,6 +9,7 @@ import { FavoriteButton } from '@/components/listing/FavoriteButton';
 import { InfoRows } from '@/components/listing/InfoRows';
 import { ModerationActions } from '@/components/listing/ModerationActions';
 import { OwnerActions, OwnerStatusInfo } from '@/components/listing/OwnerActions';
+import { StartConversationSheet } from '@/components/messages/StartConversationSheet';
 import { PhotoGallery } from '@/components/listing/PhotoGallery';
 import { SellerCard } from '@/components/listing/SellerCard';
 import { GENDER_LABELS, ageText, formatDate, formatPrice } from '@/lib/format';
@@ -23,6 +24,7 @@ import {
   type ListingDetail,
 } from '@/lib/listings';
 import { useListingPhone } from '@/hooks/useListingPhone';
+import { MessagingError, findConversationForListing, startConversation } from '@/lib/messaging';
 import { useAuth } from '@/providers/AuthProvider';
 import { colors, fontSize, radius, spacing, typeScale } from '@/theme';
 
@@ -46,6 +48,46 @@ export default function ListingDetailScreen() {
     String(id),
     state.kind === 'ready' && state.listing.seller_id !== userId,
   );
+
+  // Mesaj gönder: mevcut konuşma varsa doğrudan ona gider; yoksa ilk mesaj alt sayfası açılır.
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [checking, setChecking] = useState(false);
+  const [msgSending, setMsgSending] = useState(false);
+  const [msgError, setMsgError] = useState<string | null>(null);
+
+  async function openMessage(listingId: string) {
+    if (!userId || checking) return;
+    setChecking(true);
+    try {
+      const existing = await findConversationForListing(listingId, userId);
+      if (existing) {
+        // typedRoutes tipleri dev server ile üretilir; yeni rotalar ilk başlatmaya kadar tipte yoktur.
+        router.push(`/chat/${existing}` as Href);
+      } else {
+        setMsgError(null);
+        setSheetOpen(true);
+      }
+    } catch {
+      Alert.alert('Mesaj açılamadı', 'Bağlantını kontrol edip tekrar dene.');
+    } finally {
+      setChecking(false);
+    }
+  }
+
+  async function sendFirstMessage(listingId: string, body: string) {
+    if (msgSending) return;
+    setMsgSending(true);
+    setMsgError(null);
+    try {
+      const conversationId = await startConversation(listingId, body);
+      setSheetOpen(false);
+      router.push(`/chat/${conversationId}` as Href);
+    } catch (e) {
+      setMsgError(e instanceof MessagingError ? e.message : 'Mesaj gönderilemedi. Bağlantını kontrol edip tekrar dene.');
+    } finally {
+      setMsgSending(false);
+    }
+  }
 
   // İlk yüklemede spinner; sonraki odaklanmalarda (düzenlemeden dönüş vb.) sessizce tazelenir.
   const load = useCallback(async () => {
@@ -206,15 +248,26 @@ export default function ListingDetailScreen() {
               <View style={styles.sellerCard}>
                 <Text style={styles.sectionTitle}>Satıcı</Text>
                 <SellerCard seller={l.profiles} />
-                {sellerPhone.ready ? (
-                  <ContactActions phone={sellerPhone.phone ?? l.contact_phone} isOwn={false} />
-                ) : null}
+                <ContactActions
+                  phone={sellerPhone.phone ?? l.contact_phone}
+                  isOwn={false}
+                  phoneReady={sellerPhone.ready}
+                  onMessage={() => openMessage(l.id)}
+                  messageBusy={checking}
+                />
               </View>
               <ModerationActions
                 listingId={l.id}
                 sellerId={l.seller_id}
                 sellerName={l.profiles?.full_name ?? null}
                 onBlocked={goBack}
+              />
+              <StartConversationSheet
+                visible={sheetOpen}
+                sending={msgSending}
+                error={msgError}
+                onSend={(body) => sendFirstMessage(l.id, body)}
+                onClose={() => setSheetOpen(false)}
               />
             </>
           )}

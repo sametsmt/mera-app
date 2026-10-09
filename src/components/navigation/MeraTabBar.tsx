@@ -3,6 +3,8 @@ import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import { useEffect, useState } from 'react';
 import { Keyboard, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { UnreadBadge } from '@/components/messages/UnreadBadge';
+import { useMessaging } from '@/providers/MessagingProvider';
 import { colors, spacing } from '@/theme';
 
 const BAR_HEIGHT = 64;
@@ -40,6 +42,7 @@ function useKeyboardVisible() {
 // İlan Ver odaktayken ve klavye açıkken çubuk gizlenir.
 export function MeraTabBar({ state, navigation, insets }: BottomTabBarProps) {
   const keyboardVisible = useKeyboardVisible();
+  const { unreadCount } = useMessaging();
   const focusedName = state.routes[state.index]?.name;
   if (keyboardVisible || focusedName === 'post') return null;
 
@@ -94,11 +97,14 @@ export function MeraTabBar({ state, navigation, insets }: BottomTabBarProps) {
             <Pressable
               key={route.key}
               accessibilityRole="tab"
-              accessibilityLabel={label}
+              accessibilityLabel={route.name === 'messages' && unreadCount > 0 ? `${label}, ${unreadCount} okunmamış` : label}
               accessibilityState={{ selected: focused }}
               onPress={() => press(route, focused)}
               style={styles.cell}>
-              <Ionicons name={icon} size={26} color={color} />
+              <View>
+                <Ionicons name={icon} size={26} color={color} />
+                {route.name === 'messages' ? <UnreadBadge count={unreadCount} style={styles.badge} /> : null}
+              </View>
               <Text
                 style={[styles.label, { color }, focused && styles.labelFocused]}
                 numberOfLines={1}
@@ -153,5 +159,6 @@ const styles = StyleSheet.create({
   },
   label: { fontSize: 12, fontWeight: '500', color: colors.inkMuted },
   labelFocused: { fontWeight: '700' },
+  badge: { position: 'absolute', top: -4, right: -10 },
   centerLabel: { marginTop: 4 },
 });

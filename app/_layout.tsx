@@ -10,6 +10,7 @@ import { signOutAll } from '@/lib/socialAuth';
 import { AuthProvider, useAuth } from '@/providers/AuthProvider';
 import { FavoritesProvider } from '@/providers/FavoritesProvider';
 import { LocationProvider, useLocation } from '@/providers/LocationProvider';
+import { MessagingProvider } from '@/providers/MessagingProvider';
 import { OnboardingProvider, useOnboarding } from '@/providers/OnboardingProvider';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -85,6 +86,10 @@ function RootNavigator() {
           options={{ headerShown: true, title: 'Favorilerim', headerShadowVisible: false }}
         />
         <Stack.Screen
+          name="chat/[id]"
+          options={{ headerShown: true, title: 'Sohbet', headerShadowVisible: false }}
+        />
+        <Stack.Screen
           name="settings"
           options={{ headerShown: true, title: 'Ayarlar', headerShadowVisible: false }}
         />
@@ -133,7 +138,9 @@ export default function RootLayout() {
       <FavoritesProvider>
         <OnboardingProvider>
           <LocationProvider>
-            <RootNavigator />
+            <MessagingProvider>
+              <RootNavigator />
+            </MessagingProvider>
           </LocationProvider>
         </OnboardingProvider>
       </FavoritesProvider>

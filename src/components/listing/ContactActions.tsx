@@ -3,7 +3,14 @@ import { Alert, Linking, StyleSheet, Text, View } from 'react-native';
 import { Button } from '@/components/Button';
 import { colors, fontSize, spacing } from '@/theme';
 
-type Props = { phone: string | null; isOwn: boolean };
+type Props = {
+  phone: string | null;
+  isOwn: boolean;
+  // Telefon (profil RPC'si) yüklenene kadar yalnızca Ara/WhatsApp satırı gizlenir; Mesaj Gönder hemen görünür.
+  phoneReady?: boolean;
+  onMessage?: () => void;
+  messageBusy?: boolean;
+};
 
 async function open(url: string, unavailableMessage: string) {
   try {
@@ -17,7 +24,7 @@ async function open(url: string, unavailableMessage: string) {
   }
 }
 
-export function ContactActions({ phone, isOwn }: Props) {
+export function ContactActions({ phone, isOwn, phoneReady = true, onMessage, messageBusy }: Props) {
   if (isOwn) {
     return (
       <View style={styles.box}>
@@ -31,7 +38,7 @@ export function ContactActions({ phone, isOwn }: Props) {
 
   return (
     <View style={styles.box}>
-      {phone && national ? (
+      {!phoneReady ? null : phone && national ? (
         <View style={styles.row}>
           <Button
             title="Ara"
@@ -49,8 +56,14 @@ export function ContactActions({ phone, isOwn }: Props) {
       ) : (
         <Text style={styles.note}>Satıcı telefon paylaşmadı</Text>
       )}
-      <Button title="Mesaj Gönder" icon="chatbubble-outline" variant="muted" disabled onPress={() => {}} />
-      <Text style={styles.soon}>Yakında</Text>
+      <Button
+        title="Mesaj Gönder"
+        icon="chatbubble-outline"
+        variant="outlinePrimary"
+        onPress={() => onMessage?.()}
+        loading={messageBusy}
+        disabled={!onMessage}
+      />
     </View>
   );
 }
@@ -60,5 +73,4 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: spacing.sm },
   flex: { flex: 1 },
   note: { fontSize: fontSize.md, color: colors.textMuted, textAlign: 'center', paddingVertical: spacing.sm },
-  soon: { fontSize: fontSize.sm, color: colors.textMuted, textAlign: 'center' },
 });

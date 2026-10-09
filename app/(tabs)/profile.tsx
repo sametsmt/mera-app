@@ -133,7 +133,6 @@ export default function ProfileScreen() {
         <Button title="Kaydet" onPress={save} loading={saving} disabled={!dirty} />
 
         <MenuCard>
-          <MenuRow icon="briefcase-outline" label="İlanlarım" onPress={() => router.push('/my-listings')} />
           {/* typedRoutes tipleri dev server ile üretilir; yeni rotalar ilk başlatmaya kadar tipte yoktur. */}
           <MenuRow icon="heart-outline" label="Favorilerim" onPress={() => router.push('/favorites' as Href)} />
           <MenuRow icon="ban-outline" label="Engellediklerim" onPress={() => router.push('/blocked-users' as Href)} />

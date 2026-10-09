@@ -27,8 +27,8 @@ export default function TabsLayout() {
           ),
         })}
       />
-      {/* Mesajlar henüz çubukta görünmez; dosya ve rota durur (href: null ile gizli). */}
-      <Tabs.Screen name="messages" options={{ title: 'Mesajlar', href: null }} />
+      <Tabs.Screen name="messages" options={{ title: 'Mesajlar' }} />
+      <Tabs.Screen name="my-listings" options={{ title: 'İlanlarım' }} />
       <Tabs.Screen name="profile" options={{ title: 'Profil' }} />
     </Tabs>
   );

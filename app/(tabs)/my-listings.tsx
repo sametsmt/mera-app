@@ -6,6 +6,7 @@ import { Button } from '@/components/Button';
 import { CARD_GAP } from '@/components/listing/ListingCard';
 import { ListingCardCompact } from '@/components/listing/ListingCardCompact';
 import { ListingSkeleton } from '@/components/listing/ListingSkeleton';
+import { TAB_BAR_PROTRUSION } from '@/components/navigation/MeraTabBar';
 import { fetchMyListings, type ListingListItem } from '@/lib/listings';
 import { useAuth } from '@/providers/AuthProvider';
 import { colors, fontSize, spacing } from '@/theme';
@@ -107,7 +108,8 @@ export default function MyListingsScreen() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1, backgroundColor: colors.background },
-  list: { padding: spacing.md, paddingBottom: spacing.xl, backgroundColor: colors.background },
+  // Alt dolgu: alt çubuğun taşma payı (İlan Ver düğmesi) son kartın üstüne binmesin.
+  list: { padding: spacing.md, paddingBottom: spacing.xl + TAB_BAR_PROTRUSION, backgroundColor: colors.background },
   center: {
     flex: 1,
     alignItems: 'center',

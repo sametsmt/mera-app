@@ -29,7 +29,7 @@ MERA: Türkiye'de büyükbaş / küçükbaş / kanatlı hayvan alım-satım mobi
 | UI İlan Ver yeniden tasarım (dal `stage-ui-ilanver`) | Kod yazıldı; **UI denenmedi** | İlan Ver ve İlan Düzenle'nin ortak formu (`ListingForm`) görünümü. Yalnızca görünüm; form mantığı, doğrulama, fotoğraf işleme/yükleme ve sorgu aynı. Üç ayrı commit |
 | 5 Konum altyapısı ve "Sana en yakın ilanlar" (dal `stage-5-konum`) | Kod yazıldı; **UI denenmedi** | İl → ilçe seçici (statik veri), profil konumu, ilk girişte zorunlu konum ekranı, Ana Sayfa yakın ilanlar bölümü. Migration yok |
 | UI Foto görüntüleyici: oklar ve yakınlaştırma (dal `stage-5-foto`) | Oklar ve galeri eşlemesi simülatörde denendi (Samet bildirdi); **yakınlaştırma kod yazıldı, denenmedi** | Tam ekran görüntüleyici (`PhotoViewerModal`): sol/sağ ok, "n/N" sayacı, galeriyle indeks eşlemesi, iki parmak ve çift dokunmayla yakınlaştırma |
-| 4 (kalan) Mesajlaşma, SMS doğrulama | Yok | Mesajlar sekmesi `ComingSoon`, "Mesaj Gönder" butonu pasif |
+| 4 (kalan) Mesajlaşma, SMS doğrulama | Yok | Mesajlar sekmesi yalnızca boş durum (EmptyState), "Mesaj Gönder" butonu pasif |
 | 5 Admin paneli, AI ön moderasyon | Yok | `pending`/`rejected` status DB'de hazır, kullanan kod yok |
 
 Migration'lar 0001–0004 uzak Supabase'de uygulanmıştır; 0005 uygulandı (kullanıcı bildirdi; testleri ve UI doğrulanmadı); 0006 uygulandı ve doğrulandı (Samet bildirdi); 0007 uygulandı ve doğrulandı (Samet bildirdi) (0004: Samet uygulandığını ve testlerin geçtiğini bildirdi). 3A yeni migration gerektirmez.
@@ -70,7 +70,8 @@ app/                      Expo Router rotaları
   (auth)/login.tsx        Google / Apple giriş
   (tabs)/index.tsx        Feed (kategori chip + sonsuz kaydırma)
   (tabs)/post.tsx         İlan ver (ListingForm)
-  (tabs)/messages.tsx     ComingSoon (çubukta gizli, href: null; dosya ve rota durur)
+  (tabs)/messages.tsx     boş durum (EmptyState); çubukta görünür
+  (tabs)/my-listings.tsx  İlanlarım (eskiden kök Stack ekranıydı); çubukta görünür
   (tabs)/profile.tsx      Profil düzenle, Favorilerim, Engellediklerim ve İlanlarım bağlantıları, çıkış, Hesabı sil (tehlike alanı)
   listing/[id].tsx        İlan detayı (sahibine durum + işlem butonları)
   listing/edit/[id].tsx   İlan düzenle (ListingForm)
@@ -318,6 +319,9 @@ Ekranlar: `listing/[id].tsx` (butonlar `OwnerActions`), `listing/edit/[id].tsx`.
 - `app/_layout.tsx`: örtü `RootNavigator`'ın fragment'inde 2. çocuk (yeniden bağlanıp baştan başlamaz). Native splash örtünün ilk `onLayout`'unda kapanır (eskiden `waiting` false olunca). "Hareketi azalt" açıksa (`useReducedMotion`) örtü çizilmez, native splash eskisi gibi veri hazır olunca kapanır. Örtü çizilemezse 3 sn'de native splash zorla kapatılır.
 - `app.json`: `expo-splash-screen` ayarından `image` kaldırıldı (zemin `#2E7D32`, `imageWidth` duruyor; `splash-icon.png` silinmedi). Native splash düz yeşil olur: **yeni EAS build gerekir** (ikon + splash + görseller + animasyon tek build'de). Mevcut dev client'ta native splash eski hâlde ya da dev launcher'ın kendi ekranı: yeşilden yeşile geçiş yeni build'de doğrulanmalı.
 - `AuthProvider` oturum yüklemesinde (`supabase.auth.getSession()`) zaman aşımı **yok**; yalnızca `.finally` ile `loading` kapanır. Süresi dolmuş token yenilemesi ağda takılırsa splash/örtü takılı kalabilir (animasyondan önce de aynıydı).
+
+### Alt çubuk 5 sekme (UI, kod yazıldı; 402 pt simülatörde baktım, iPhone SE denenmedi)
+- Sıra: Ana Sayfa | Mesajlar | İlan Ver (orta, aynı yüzen düğme) | İlanlarım | Profil; hücreler eşit genişlik (402 pt'de 80, SE'de 75). Mesajlar: `app/(tabs)/messages.tsx` boş durum ("Henüz mesajın yok"; mesajlaşma kodu yok), artık `href: null` değil. İlanlarım: `app/my-listings.tsx` `app/(tabs)/my-listings.tsx`'e taşındı (işlev aynı, URL `/my-listings` aynı); kök Stack kaydı ve Profil menüsündeki "İlanlarım" satırı kaldırıldı. Liste alt dolgusu `spacing.xl + TAB_BAR_PROTRUSION`. `ComingSoon.tsx` silindi. Simgeler: `chatbubble`, `list`.
 
 ## 8. Feed ve sayfalama
 

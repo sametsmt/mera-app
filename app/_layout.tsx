@@ -100,10 +100,6 @@ function RootNavigator() {
           name="blocked-users"
           options={{ headerShown: true, title: 'Engellediklerim', headerShadowVisible: false }}
         />
-        <Stack.Screen
-          name="my-listings"
-          options={{ headerShown: true, title: 'İlanlarım', headerShadowVisible: false }}
-        />
       </Stack.Protected>
       <Stack.Protected guard={needsLocation}>
         <Stack.Screen name="location-setup" options={{ gestureEnabled: false }} />

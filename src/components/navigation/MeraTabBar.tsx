@@ -12,9 +12,16 @@ export const TAB_BAR_PROTRUSION = 28;
 const PROTRUSION = TAB_BAR_PROTRUSION;
 const FAB_SIZE = 60;
 
-// Çubukta görünecek rotalar ve sırası. href: null expo-router tarafından seçeneklerden çıkarıldığı için
-// (messages gizli) görünürlük burada açık listeyle belirlenir.
-const VISIBLE = ['index', 'post', 'profile'] as const;
+// Çubukta görünecek rotalar ve sırası (ortada İlan Ver). Görünürlük burada açık listeyle belirlenir.
+const VISIBLE = ['index', 'messages', 'post', 'my-listings', 'profile'] as const;
+
+// Normal (orta düğme olmayan) sekmeler: etiket ve simge çifti (pasif / aktif).
+const CELLS = {
+  index: { label: 'Ana Sayfa', icon: 'home-outline', iconFocused: 'home' },
+  messages: { label: 'Mesajlar', icon: 'chatbubble-outline', iconFocused: 'chatbubble' },
+  'my-listings': { label: 'İlanlarım', icon: 'list-outline', iconFocused: 'list' },
+  profile: { label: 'Profil', icon: 'person-outline', iconFocused: 'person' },
+} as const;
 
 function useKeyboardVisible() {
   const [visible, setVisible] = useState(false);
@@ -29,7 +36,7 @@ function useKeyboardVisible() {
   return visible;
 }
 
-// Üç öğeli alt çubuk: Ana Sayfa, ortada büyük yeşil "+" (İlan Ver), Profil.
+// Beş öğeli alt çubuk: Ana Sayfa, Mesajlar, ortada büyük yeşil "+" (İlan Ver), İlanlarım, Profil. Hücreler eşit genişlikte.
 // İlan Ver odaktayken ve klavye açıkken çubuk gizlenir.
 export function MeraTabBar({ state, navigation, insets }: BottomTabBarProps) {
   const keyboardVisible = useKeyboardVisible();
@@ -79,9 +86,9 @@ export function MeraTabBar({ state, navigation, insets }: BottomTabBarProps) {
             );
           }
 
-          const isHome = route.name === 'index';
-          const label = isHome ? 'Ana Sayfa' : 'Profil';
-          const icon = isHome ? (focused ? 'home' : 'home-outline') : focused ? 'person' : 'person-outline';
+          const cell = CELLS[route.name as keyof typeof CELLS];
+          const label = cell.label;
+          const icon = focused ? cell.iconFocused : cell.icon;
           const color = focused ? colors.primary : colors.inkMuted;
           return (
             <Pressable
@@ -92,7 +99,10 @@ export function MeraTabBar({ state, navigation, insets }: BottomTabBarProps) {
               onPress={() => press(route, focused)}
               style={styles.cell}>
               <Ionicons name={icon} size={26} color={color} />
-              <Text style={[styles.label, { color }, focused && styles.labelFocused]} numberOfLines={1}>
+              <Text
+                style={[styles.label, { color }, focused && styles.labelFocused]}
+                numberOfLines={1}
+                adjustsFontSizeToFit>
                 {label}
               </Text>
             </Pressable>

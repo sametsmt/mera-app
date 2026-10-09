@@ -998,7 +998,7 @@ end $$;
 - **RPC'ler (hepsi `security definer`, `search_path` boş, anon yok):** `start_conversation(listing_id, body)` (yalnızca alıcı; yeni konuşma yalnızca aktif ve süresi dolmamış ilanda, mevcut konuşma devam eder; kendi ilanına yazılamaz), `send_message(conversation_id, body)`, `mark_conversation_read(conversation_id)` (yalnızca çağıranın kendi tarafı), `list_conversations(p_limit, p_before)` (en çok 50, `p_before` ile sayfalama, son mesaj lateral, karşı taraf adı/avatarı yalnızca izinli kolonlardan, `unread_count`, `can_send`), `get_unread_message_count()` (toplam, gizli konuşmalar hariç) ve dahili `are_blocked(a, b)` (iki yönlü, istemciden çağrılamaz).
 - **Engelleme (iki yönlü):** engelleyen de engellenen de konuşma başlatamaz ve mesaj gönderemez; geçmiş silinmez; engelleyenin listesinde konuşma gizli ve okunmamışı toplama girmez; engellenenin listesinde görünür, `can_send = false`. Hata metinleri genel.
 - **Silme zinciri:** ilan silinince `listing_id` null (başlık kopyası kalır, konuşma sürer); hesap silinince konuşmalar ve mesajlar cascade ile gider. `delete_my_account` (0007) ve `account.ts` değişmez. **5C notu:** mesaj şikayetinde ilgili mesajlar `reports`'a anlık kopya olarak yazılmalı (delil).
-- **Realtime:** `conversations` ve `messages` `supabase_realtime` yayınına eklenir (`alter publication`, tekrar çalıştırılırsa "already member" hatası verir). Realtime her abone için select politikasını ve kolon yetkilerini uygular. **Realtime davranışı SQL ile test edilemez: ilk test 5B'de iki hesapla yapılacak.**
+- **Realtime:** YALNIZCA `messages` `supabase_realtime` yayınına eklenir (`alter publication`, tekrar çalıştırılırsa "already member" hatası verir). `conversations` bilerek yayında DEĞİL: realtime'ın kolon yetkilerini uyguladığından emin olunmadığı için `conversations` güncellemesi `buyer_last_read_at` / `seller_last_read_at` değerlerini karşı tarafa sızdırabilirdi. Konuşma listesi yeni mesaj olayıyla ya da `list_conversations` yeniden çağrılarak tazelenir (5B). **Realtime davranışı SQL ile test edilemez: ilk test 5B'de iki hesapla yapılacak.**
 - Çalıştırma: SQL Editor → New query → dosyayı yapıştır → Run. 0008'den sonra. **Henüz çalıştırılmadı; aşağıdaki test de çalıştırılmadı.**
 - Geri alma: dosyanın başındaki yorumda.
 
@@ -1383,8 +1383,8 @@ begin
   end loop;
 
   select count(*) into v_n from pg_publication_tables
-  where pubname = 'supabase_realtime' and schemaname = 'public' and tablename in ('conversations', 'messages');
-  if v_n <> 2 then raise exception 'TEST BAŞARISIZ: realtime yayınında conversations ve messages yok (%)', v_n; end if;
+  where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'messages';
+  if v_n <> 1 then raise exception 'TEST BAŞARISIZ: realtime yayınında messages yok (%)', v_n; end if;
 
   perform set_config('request.jwt.claims', json_build_object('sub', v_b, 'role', 'authenticated')::text, true);
   set local role authenticated;

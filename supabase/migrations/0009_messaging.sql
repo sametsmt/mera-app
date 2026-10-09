@@ -26,13 +26,14 @@
 -- kaybeder). delete_my_account (0007) ve src/lib/account.ts değişmez: metin verisi, Storage yok.
 -- 5C NOTU: mesaj şikayetinde ilgili mesajlar reports'a anlık kopya olarak yazılmalı (delil, hesap silinse de kalır).
 --
--- Realtime: conversations ve messages supabase_realtime yayınına eklenir. Realtime her abone için select politikasını ve
--- kolon yetkilerini uygular (abone yalnızca kendi konuşmalarının satırlarını ve izinli kolonları alır). Realtime davranışı
--- SQL ile test edilemez: ilk test 5B'de iki hesapla yapılacak.
+-- Realtime: YALNIZCA messages supabase_realtime yayınına eklenir (abone select politikasına göre yalnızca kendi
+-- konuşmalarının mesajlarını alır). conversations bilerek yayında DEĞİLDİR: realtime'ın kolon yetkilerini uyguladığından emin
+-- olunmadığı için conversations güncellemesi buyer_last_read_at / seller_last_read_at değerlerini karşı tarafa sızdırabilirdi.
+-- Konuşma listesi yeni mesaj olayıyla ya da list_conversations yeniden çağrılarak tazelenir (5B). Realtime davranışı SQL ile
+-- test edilemez: ilk test 5B'de iki hesapla yapılacak.
 --
 -- Geri alma (sırayla):
 --   alter publication supabase_realtime drop table public.messages;
---   alter publication supabase_realtime drop table public.conversations;
 --   drop function public.get_unread_message_count();
 --   drop function public.list_conversations(integer, timestamptz);
 --   drop function public.mark_conversation_read(uuid);
@@ -416,8 +417,7 @@ revoke execute on function public.get_unread_message_count() from public, anon;
 grant execute on function public.get_unread_message_count() to authenticated;
 
 ------------------------------------------------------------------------------
--- 9. Realtime
+-- 9. Realtime (yalnızca messages)
 ------------------------------------------------------------------------------
 
-alter publication supabase_realtime add table public.conversations;
 alter publication supabase_realtime add table public.messages;

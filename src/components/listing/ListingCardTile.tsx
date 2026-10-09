@@ -11,9 +11,9 @@ import { colors, radius, spacing, typeScale } from '@/theme';
 
 const PADDING = spacing.sm + 2;
 const HEART_BOX = 34;
-// Fiyat 22 + başlık 21 + konum 18 + ırk/yaş/kilo 18 + aralar 6 + dikey dolgu: meta satırı olmayan kart da aynı
-// yükseklikte kalsın (yatay şeritte kartların altı hizalı olsun).
-const BODY_MIN_HEIGHT = 22 + 21 + 18 + 18 + 6 + PADDING * 2;
+// Fiyat 22 + başlık 21 + konum 18 + ırk/yaş/kilo (en çok 2 satır) 36 + aralar 6 + dikey dolgu: meta satırı kısa ya da
+// olmayan kart da aynı yükseklikte kalsın (yatay şeritte kartların altı hizalı olsun).
+const BODY_MIN_HEIGHT = 22 + 21 + 18 + 2 * 18 + 6 + PADDING * 2;
 
 type Props = { item: ListingListItem; onPress: (id: string) => void; width: number };
 
@@ -62,7 +62,7 @@ function ListingCardTileBase({ item, onPress, width }: Props) {
           </Text>
         </View>
         {meta ? (
-          <Text style={styles.meta} numberOfLines={1}>
+          <Text style={styles.meta} numberOfLines={2}>
             {meta}
           </Text>
         ) : null}

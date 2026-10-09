@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BrandLogo } from '@/components/brand/BrandLogo';
 import { Button } from '@/components/Button';
-import { CategoryChips } from '@/components/listing/CategoryChips';
+import { CategoryCards } from '@/components/listing/CategoryCards';
 import {
   FeedFilterSheet,
   NO_FILTERS,
@@ -162,16 +162,7 @@ export default function HomeScreen() {
             ) : null}
           </Pressable>
         </View>
-        <View style={styles.chips}>
-          <CategoryChips
-            options={[
-              { value: ALL, label: 'Tümü' },
-              ...categories.map((c) => ({ value: c.id, label: c.name })),
-            ]}
-            selected={category}
-            onSelect={setCategory}
-          />
-        </View>
+        <CategoryCards categories={categories} selected={category} noneValue={ALL} onSelect={setCategory} />
       </View>
 
       {showSkeleton ? (
@@ -313,8 +304,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   badgeText: { fontSize: 11, fontWeight: '700', color: colors.white },
-  // Çipler ekran kenarına kadar kaydırılsın diye başlığın yatay dolgusu kadar taşar.
-  chips: { marginHorizontal: -spacing.md },
   nearby: { gap: CARD_GAP, marginBottom: spacing.sm },
   listHeading: { paddingTop: spacing.sm, paddingBottom: spacing.sm + 4, gap: 2 },
   listTitle: { fontSize: typeScale.title, fontWeight: '800', color: colors.ink },

@@ -299,6 +299,10 @@ Ekranlar: `listing/[id].tsx` (butonlar `OwnerActions`), `listing/edit/[id].tsx`.
 - **Konum ekranı (`app/location-setup.tsx`):** çiftlik görseli içeriğin en altında tam genişlik şerit (en fazla 220 px + alt güvenli alan, üstü beyaza eriyen geçiş). Ekran yüksekliği < 740 (iPhone SE vb.) ya da klavye açıkken gizlenir; içerik sıkışmaz.
 - **Kontrast (390×844 simülasyonu, 59 px üst boşluk; gerçek cihazda ölçülmedi):** slayt 1 logo ort. 4,16:1 (en kötü 4,05); slayt 1 alt metin ort. 12,6:1 (piksellerin ~%1'i 4,5 altında); slayt 3 üst metin ort. 10,9:1 (4,5 altı <%1).
 
+### Ana Sayfa kategori kartları (UI, kod yazıldı; UI denenmedi)
+- `CategoryChips` → `src/components/listing/CategoryCards.tsx`: arama kutusunun altında 3 eşit kart (yükseklik 84, yarıçap 16, boşluk 8), `cover` görsel (`category-*.jpg`, 600 px, JPEG %80, 66-83 KB; görsel `categories.slug`'a göre: `buyukbas`, `kucukbas`, `kanatli`, 0002 migration'ında doğrulandı), alttan `FadeScrim`, beyaz kalın ad, sağ altta yeşil ok. "Tümü" kalktı: seçili karta tekrar dokununca seçim kalkar (`noneValue = ALL`). Seçili kart: 3 px yeşil çerçeve + sol üstte yeşil onay işareti. `index.tsx` state/sorgu mantığı, `hasCriteria` ve "Sana en yakın ilanlar" koşulu değişmedi.
+- Orijinaller `assets/_kaynak/` altında; `assets/CREDITS.md` güncellendi.
+
 ## 8. Feed ve sayfalama
 
 - `fetchListings(FeedFilters & {page})`: `status = active` ve `expires_at > now` (RLS'e ek olarak istemcide de süzülür); `created_at desc, id desc`; `range(page*12, +11)`; her ilan için `listing_images` embed'i `position` sırasıyla `limit(1)` (yalnız kapak). İsteğe bağlı filtreler: kategori, il (`eq city`), fiyat alt/üst (`gte`/`lte`; boş ya da 0 = sınır yok), başlık araması. `hasMore = dönen == PAGE_SIZE (12)`.

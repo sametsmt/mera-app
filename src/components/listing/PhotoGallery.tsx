@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   FlatList,
   Image,
@@ -32,6 +32,7 @@ export function PhotoGallery({ urls, categorySlug }: Props) {
   } as const;
   const [index, setIndex] = useState(0);
   const [viewerOpen, setViewerOpen] = useState(false);
+  const listRef = useRef<FlatList<string>>(null);
 
   if (urls.length === 0) {
     return (
@@ -48,6 +49,7 @@ export function PhotoGallery({ urls, categorySlug }: Props) {
   return (
     <View style={frame}>
       <FlatList
+        ref={listRef}
         data={urls}
         keyExtractor={(u) => u}
         horizontal
@@ -79,6 +81,11 @@ export function PhotoGallery({ urls, categorySlug }: Props) {
         urls={urls}
         startIndex={index}
         onClose={() => setViewerOpen(false)}
+        // Görüntüleyicide gezilen fotoğraf galeride de gösterilir: kapatınca galeri o fotoğrafta kalır.
+        onIndexChange={(i) => {
+          setIndex(i);
+          listRef.current?.scrollToOffset({ offset: i * width, animated: false });
+        }}
       />
     </View>
   );

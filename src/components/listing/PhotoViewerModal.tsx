@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import {
   FlatList,
   Image,
@@ -16,27 +16,54 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { colors, fontSize, spacing } from '@/theme';
 
-type Props = { visible: boolean; urls: string[]; startIndex: number; onClose: () => void };
+type Props = {
+  visible: boolean;
+  urls: string[];
+  startIndex: number;
+  onClose: () => void;
+  // Görüntülenen fotoğraf değişince (kaydırma ya da ok) çağrılır; galeri aynı fotoğrafta kalsın diye.
+  onIndexChange?: (index: number) => void;
+};
 
-export function PhotoViewerModal({ visible, urls, startIndex, onClose }: Props) {
+export function PhotoViewerModal({ visible, urls, startIndex, onClose, onIndexChange }: Props) {
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const [index, setIndex] = useState(startIndex);
   const lastStart = useRef(startIndex);
+  const listRef = useRef<FlatList<string>>(null);
 
   if (visible && lastStart.current !== startIndex) {
     lastStart.current = startIndex;
     setIndex(startIndex);
   }
 
+  const change = useCallback(
+    (next: number) => {
+      setIndex(next);
+      onIndexChange?.(next);
+    },
+    [onIndexChange],
+  );
+
   function onScrollEnd(e: NativeSyntheticEvent<NativeScrollEvent>) {
-    setIndex(Math.round(e.nativeEvent.contentOffset.x / width));
+    const next = Math.round(e.nativeEvent.contentOffset.x / width);
+    if (next !== index) change(next);
   }
+
+  // Oklar: bir önceki/sonraki fotoğrafa geçer. İlk fotoğrafta sol, son fotoğrafta sağ ok gösterilmez.
+  function goTo(next: number) {
+    if (next < 0 || next >= urls.length) return;
+    listRef.current?.scrollToIndex({ index: next, animated: true });
+    change(next);
+  }
+  const hasPrev = urls.length > 1 && index > 0;
+  const hasNext = urls.length > 1 && index < urls.length - 1;
 
   return (
     <Modal visible={visible} animationType="fade" onRequestClose={onClose} statusBarTranslucent>
       <View style={styles.root}>
         <FlatList
+          ref={listRef}
           data={urls}
           keyExtractor={(u) => u}
           horizontal
@@ -59,6 +86,26 @@ export function PhotoViewerModal({ visible, urls, startIndex, onClose }: Props) 
           style={[styles.close, { top: insets.top + spacing.sm }]}>
           <Ionicons name="close" size={28} color={colors.white} />
         </Pressable>
+        {hasPrev ? (
+          <Pressable
+            onPress={() => goTo(index - 1)}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel="Önceki fotoğraf"
+            style={[styles.arrow, { left: insets.left + spacing.sm }]}>
+            <Ionicons name="chevron-back" size={28} color={colors.white} />
+          </Pressable>
+        ) : null}
+        {hasNext ? (
+          <Pressable
+            onPress={() => goTo(index + 1)}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel="Sonraki fotoğraf"
+            style={[styles.arrow, { right: insets.right + spacing.sm }]}>
+            <Ionicons name="chevron-forward" size={28} color={colors.white} />
+          </Pressable>
+        ) : null}
         {urls.length > 1 ? (
           <Text style={[styles.counter, { bottom: insets.bottom + spacing.lg }]}>
             {index + 1}/{urls.length}
@@ -75,6 +122,17 @@ const styles = StyleSheet.create({
   close: {
     position: 'absolute',
     right: spacing.md,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  arrow: {
+    position: 'absolute',
+    top: '50%',
+    marginTop: -22,
     width: 44,
     height: 44,
     borderRadius: 22,

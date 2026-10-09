@@ -27,6 +27,7 @@ MERA: Türkiye'de büyükbaş / küçükbaş / kanatlı hayvan alım-satım mobi
 | UI İlan Detayı yeniden tasarım (dal `stage-ui-detay`) | Kod yazıldı; **UI denenmedi** | Alıcı ve sahip görünümü referansa göre; yalnızca görünüm, işlev ve koşullar aynı |
 | UI Profil grubu yeniden tasarım (dal `stage-ui-profil`) | Kod yazıldı; **UI denenmedi** | Profil, İlanlarım, Favorilerim (boş durum), Engellediklerim, Hesabı sil. Yalnızca görünüm; veri, sorgu ve işlev aynı. Üç ayrı commit |
 | UI İlan Ver yeniden tasarım (dal `stage-ui-ilanver`) | Kod yazıldı; **UI denenmedi** | İlan Ver ve İlan Düzenle'nin ortak formu (`ListingForm`) görünümü. Yalnızca görünüm; form mantığı, doğrulama, fotoğraf işleme/yükleme ve sorgu aynı. Üç ayrı commit |
+| 5 Konum altyapısı ve "Sana en yakın ilanlar" (dal `stage-5-konum`) | Kod yazıldı; **UI denenmedi** | İl → ilçe seçici (statik veri), profil konumu, ilk girişte zorunlu konum ekranı, Ana Sayfa yakın ilanlar bölümü. Migration yok |
 | 4 (kalan) Mesajlaşma, SMS doğrulama | Yok | Mesajlar sekmesi `ComingSoon`, "Mesaj Gönder" butonu pasif |
 | 5 Admin paneli, AI ön moderasyon | Yok | `pending`/`rejected` status DB'de hazır, kullanan kod yok |
 
@@ -72,6 +73,7 @@ app/                      Expo Router rotaları
   listing/[id].tsx        İlan detayı (sahibine durum + işlem butonları)
   listing/edit/[id].tsx   İlan düzenle (ListingForm)
   my-listings.tsx         İlanlarım
+  location-setup.tsx      İlk giriş konum ekranı (il ve ilçe seçilmeden geçilemez)
   favorites.tsx           Favorilerim
   blocked-users.tsx       Engellediklerim
   delete-account.tsx      Hesabı sil
@@ -79,15 +81,17 @@ app/                      Expo Router rotaları
   legal/terms.tsx         Kullanım Koşulları (oturum açıkken ve kapalıyken erişilir)
   legal/privacy.tsx       Gizlilik Politikası (aynı)
 src/
-  providers/              AuthProvider (session + loading), FavoritesProvider (favori ilan kimlikleri, iyimser toggle)
+  providers/              AuthProvider (session + loading), FavoritesProvider (favori ilan kimlikleri, iyimser toggle), OnboardingProvider, LocationProvider (profil konumu, geçerlilik, kaydet)
   hooks/                  useListingFeed, useProfile, useReferenceData
-  lib/                    supabase, socialAuth(.native/.types), listings, favorites, moderation, account, support, listingForm, listingStatus, escapeLike, format, confirm
+  lib/                    supabase, socialAuth(.native/.types), listings, nearby, favorites, moderation, account, support, listingForm, listingStatus, escapeLike, format, confirm
   components/             Button, Avatar, ComingSoon, AppleSignInButton(.native)
   components/listing/     ListingForm (ilan ver + düzenle ortak formu), OwnerActions, StatusBadge,
                           ListingCard (ownerView seçeneği, kalp), FavoriteButton, ModerationActions, ReportSheet, FeedFilterSheet, PhotoStrip (sıralama), PhotoGallery ve diğerleri
   constants/turkeyCities  81 il
+  constants/turkeyDistricts  il → ilçe listesi (statik, 973 ilçe), districtsOf/findDistrict/isValidLocation
   constants/legal.ts      yasal yapılandırma (yer tutucular!); constants/legalTexts.ts: politika ve koşul metinleri
   components/listing/     ListingCardCompact (Ana Sayfa ve Favorilerim kartı), CategoryChips (tek satır yatay), listingMeta (yaş/kilo biçimi)
+  components/location/    LocationPicker (il → ilçe), LocationGateError (konum okunamadı ekranı)
   components/profile/     MenuRow, MenuCard (Profil satırları)
   components/             EmptyState (boş durum: yuvarlak simge, başlık, metin)
   components/navigation/  MeraTabBar (özel alt çubuk), TabsBackButton (İlan Ver geri oku)
@@ -267,6 +271,17 @@ Ekranlar: `listing/[id].tsx` (butonlar `OwnerActions`), `listing/edit/[id].tsx`.
 - **Düğme:** "İlanı Yayınla" dolu yeşil, içeriğin sonunda (sticky değil), `loading`/`submitting` ve devre dışı mantığı aynı.
 - **Uygulanmayanlar:** taslak kaydetme, fiyat önerisi, yapay zekâ, fotoğraf düzenleme/filtre, önizleme, harita/konum seçimi, ilçe listesi, açılır liste seçiciler.
 
+### Konum altyapısı (il/ilçe) ve yakın ilanlar (kod yazıldı; UI denenmedi, migration yok)
+
+- **Veri:** `src/constants/turkeyDistricts.ts`: il → ilçe, **statik dosya, dış API yok**. Kaynak: <https://github.com/mumeyyizbuyuk/turkiye-data> (`data/districts.json`, `data/provinces.json`), **MIT** lisansı (Copyright (c) 2026 Kaan Apak Altıntop), commit `a0a453c75134e4a690d6c453cc7e8b514aa1d2c1` (2026-07-08); üst kaynak <https://github.com/ubeydeozdmr/turkiye-api> (MIT), 2025 veri seti. Dosya başlığında kaynak ve lisans notu var (MIT lisansı telif notunun korunmasını ister). Üretim anında kodla doğrulandı: 81 il, her ilde en az bir ilçe, aynı ilde tekrar yok, **toplam 973 ilçe**, il adları `TURKEY_CITIES` ile `normalizeTr` karşılaştırmasıyla birebir eşleşti (eşleşmeyen yok), ilçesi olmayan il ve ilsiz ilçe yok. Örnek kontrol: İstanbul 39, Ankara 25, İzmir 30, Konya 31. Not: `Samsun / 19 Mayıs` rakamla başlar (geçerli ilçe adı). İdari değişiklikler gecikmeli yansıyabilir; güncellemek için veri seti yeniden çekilip dosya yeniden üretilmeli.
+- **`LocationPicker`:** il (aranabilir) → ilçe (aranabilir; il seçilince listesi dolar, **il değişince ilçe sıfırlanır**, aynı il yeniden seçilirse ilçe korunur). `form` (İlan Ver, konum ekranı) ve `row` (Profil) görünümü. Kayıtlı ilçe (eski serbest metin dahil) olduğu gibi gösterilir ve kullanıcı değiştirmedikçe saklanır. Fragment döner, modallar sıfır boyutlu mutlak kapta (üst kapsayıcının `gap`'i ve `anchors` `onLayout.y` bozulmasın).
+- **İlan Ver / Düzenle:** il `SelectField` + `PickerModal` ve ilçe serbest metin kutusu yerine `LocationPicker`. **Davranış değişikliği:** ilçe artık listeden seçilir; il değişince ilçe sıfırlanır (önceden sıfırlanmıyordu); profil ilçesi forma yalnızca seçilen ilin listesinde varsa yazılır. Doğrulama ve hata metinleri ("İl seçin.", "İlçe girin.") aynı.
+- **Profil:** il/ilçe `LocationPicker` (row); `save`, `dirty`, `update({ full_name, city, district })` değişmedi.
+- **`LocationProvider`:** oturumlu kullanıcının `profiles.city/district` değerini okur (en çok 8 sn, sonra hata). `hasLocation` = il listede ve ilçe o ilin listesinde; eski serbest metin değerler **geçersiz sayılır**. Oturum değişince yeni kullanıcı okunana kadar durum "loading" (konum ekranı yanıp sönmez).
+- **İlk giriş konum ekranı (`app/location-setup.tsx`, kök `_layout.tsx`):** oturumlu ve geçerli konumu olmayan kullanıcı uygulama ekranları yerine bu ekrana düşer (yeni ve eski serbest metin konumlu hesaplar); il ve ilçe seçilmeden "Devam et" pasif, geri hareketi kapalı, "atla" yok; yalnızca "Çıkış yap" bağlantısı var (kilitli kalmasın). Kaydedince durum güncellenir ve `Stack.Protected` uygulama ekranlarına geçer. Konum okunamazsa (ağ yok, uçak modu) uygulama ekranlarına **geçilmez**: "Bağlantı kurulamadı" ekranı, "Tekrar dene" ve "Çıkış yap". Splash, oturumlu kullanıcıda konum okunana kadar (en çok ~8 sn) açık kalır.
+- **Yakın ilanlar (`src/lib/nearby.ts`, `useNearbyListings`, Ana Sayfa):** ayrı bölüm "Sana en yakın ilanlar" (`ListHeaderComponent`, arama kutusu liste dışında kaldı): önce aynı il ve ilçe, eksikse aynı ilin diğer ilanları, en çok 5, en yeni önce, aktif ve süresi dolmamış, **kendi ilanların hariç**. Konum yoksa, arama/filtre/kategori aktifse ya da sonuç boşsa gizli. Ana Sayfa odaklanınca konum sessizce yeniden okunur; profilde konum değişince yakın bölüm güncellenir. `LIST_SELECT`'e alan eklenmedi; engellenen satıcılar mevcut RLS ile zaten görünmez. Ana liste değişmedi (yakın ilanlar listede de görünebilir).
+- **Yasal metin:** Gizlilik Politikası'nda il ve ilçe sayılıyor, ancak konumun zorunlu olduğu ve yakın ilan eşleştirmesi için kullanıldığı yazmıyor; politika güncellenmeli (bu işte değiştirilmedi).
+
 ## 8. Feed ve sayfalama
 
 - `fetchListings(FeedFilters & {page})`: `status = active` ve `expires_at > now` (RLS'e ek olarak istemcide de süzülür); `created_at desc, id desc`; `range(page*12, +11)`; her ilan için `listing_images` embed'i `position` sırasıyla `limit(1)` (yalnız kapak). İsteğe bağlı filtreler: kategori, il (`eq city`), fiyat alt/üst (`gte`/`lte`; boş ya da 0 = sınır yok), başlık araması. `hasMore = dönen == PAGE_SIZE (12)`.
@@ -284,6 +299,7 @@ Ekranlar: `listing/[id].tsx` (butonlar `OwnerActions`), `listing/edit/[id].tsx`.
 - **Mağazaya göndermeden önce (açık):** hesap silinirken Apple (Sign in with Apple) token iptali yok; Apple Developer hesabı olmadığı için test edilemiyor. Kullanım Koşulları ve Gizlilik Politikası için bkz. "Mağaza gönderim kontrol listesi".
 - **Ana Sayfa açık maddeler:** (1) **çubuk altı boşluk:** liste, çubuğun dış kabındaki 28 px şeffaf bandın üstünde keskin biter (tasarımda kartlar çubuğun arkasına girer). Çözüm adayları: (a) liste altına `colors.background` renginde kademeli solma katmanı (içeriği örter, her ekranda ayrı), (b) `MeraTabBar` dış kabını `position: 'absolute'` yapıp Ana Sayfa ve Profil içeriğine `useBottomTabBarHeight()` kadar alt dolgu vermek (doğru çözüm; her sekme ekranında dolgu, İlan Ver'de çubuk gizliyken sıfır dolgu, klavye durumları riskli). Bu işte uygulanmadı. (2) Detay, Profil, İlan Ver, İlanlarım, Favorilerim, Engellediklerim görünümleri; (3) Favorilerim kompakt karta geçti (görünümü tasarımla birlikte gözden geçirilecek); (4) `ListingCard` non-owner dalı ölü kod.
 - **İlan Ver açık maddeler:** (1) **seçim alanları çip:** kategori, sınıf ve cinsiyet çip; referanstaki açılır liste yazılmadı (bağımlı sıfırlama mantığına dokunmak gerekirdi); ırk ve il mevcut `SelectField` + `PickerModal`; (2) **sticky "İlanı Yayınla" düğmesi:** şu an içeriğin sonunda; sticky için `KeyboardAvoidingView` ve `automaticallyAdjustKeyboardInsets` çift ayarı, alt güvenli alan ve ilk hataya kaydırma çakışması denenmeli, ayrı iş; (3) İlan Düzenle ekranı Stack, alt çubuk yok; (4) çubuk altı boşluk; (5) iki dil (sen/resmî); (6) fiyat anahtarı hizası etiket yüksekliğine göre yaklaşık (`priceSwitch` üst boşluğu), yazı boyutu büyütmede kayabilir.
+- **Konum açık maddeler:** (1) Gizlilik Politikası ve Kullanım Koşulları güncellenmeli (zorunlu konum, yakın ilan eşleştirmesi); (2) eski ilanlardaki serbest metin ilçeler listedekiyle eşleşmeyebilir, yakın bölümde ilçe katmanında kaçar (il katmanında yakalanır); (3) Yakın sıralama ana listeyi sıralamaz (ayrı bölüm); konuma göre tüm listeyi sıralamak RPC/view ve `useListingFeed` değişikliği gerektirir; (4) ilan sayısı büyüyünce isteğe bağlı indeks (`listings (city, district, created_at desc) where status = 'active'`), şimdilik yok; (5) çevrimdışı kullanıcı konum okunamayınca uygulamaya giremez (kabul edildi); (6) veri seti güncelleme süreci elle; (7) `lint` yok (yalnızca `tsc`).
 - **Profil grubu açık maddeler:** (1) **uygulamada iki dil:** yeni ekranlar "sen" (Ana Sayfa, tanıtım, boş durumlar, Hesabı sil kartı), Alert/hata/yasal metinleri ve eski ekranlar resmî ("siz"); tek dile karar verilecek; (2) alt çubuk Profil, İlanlarım, Favorilerim, Engellediklerim ve Hesabı sil gibi Stack ekranlarında yok (referansta var); (3) İlan Ver görünümü; (4) çubuk altı boşluk (Ana Sayfa açık maddesine bakın); (5) `ListingCard.tsx` artık kullanılmıyor (ölü kod), yalnızca `CARD_GAP`/`CARD_HEIGHT` sabitleri `favorites.tsx`, `my-listings.tsx` ve `ListingSkeleton.tsx` tarafından içe aktarılıyor; sabitler taşınıp dosya silinmeli (ayrı iş); (6) Hesabı sil kartı "sen" dilinde, Gizlilik Politikası resmî dilde ("Hesabınızı…"): tek dile karar verilince ikisi birlikte güncellenmeli.
 - **İlan Detayı açık maddeler:** (1) özel silme penceresi (ortada kart, "Vazgeç" kenarlıklı, "Sil" kırmızı dolu); şu an native `Alert`; (2) referanstaki sıcak zemin (`warmWhite`) ve başlık rengi ekranlar toplu geçince; (3) başlıktaki kalp ve paylaş referansta var, değiştirilmedi.
 - **Tema ve alt çubuk açık maddeler:** (1) Ana Sayfa, İlan Detayı, Profil, İlan Ver ve diğer ekranların tasarıma göre görünümü (bu aşamada yalnızca çubuk ve tema); (2) tasarımda İlanlarım, Favorilerim, Engellediklerim ekranlarında da alt çubuk görünüyor (Profil etkin); bizde bunlar sekmelerin dışında Stack ekranı, çubuk yok; (3) Mesajlar tasarımı v2 (şu an çubukta gizli); (4) başlıkta `headerTitleAlign: 'center'` yalnızca İlan Ver için; diğer sekme başlıkları ve Stack başlıkları değişmedi; (5) Android donanım geri tuşu ve klavye davranışı denenmedi.

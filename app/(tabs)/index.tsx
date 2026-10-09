@@ -18,9 +18,12 @@ import { ListingSkeleton } from '@/components/listing/ListingSkeleton';
 import { useBlocksVersion } from '@/hooks/useBlocksVersion';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { useListingFeed } from '@/hooks/useListingFeed';
+import { useNearbyListings } from '@/hooks/useNearbyListings';
 import { useReferenceData } from '@/hooks/useReferenceData';
 import type { ListingListItem } from '@/lib/listings';
 import { MAX_SEARCH_LENGTH } from '@/lib/escapeLike';
+import { useAuth } from '@/providers/AuthProvider';
+import { useLocation } from '@/providers/LocationProvider';
 import { colors, fontSize, radius, spacing, typeScale } from '@/theme';
 
 const ALL = 0;
@@ -66,11 +69,27 @@ export default function HomeScreen() {
     setCategory(ALL);
   }
 
+  // "Sana en yakın ilanlar": profil konumu varsa ve arama/filtre/kategori aktif değilse gösterilir.
+  const { session } = useAuth();
+  const location = useLocation();
+  const nearby = useNearbyListings({
+    city: location.city,
+    district: location.district,
+    userId: session?.user.id,
+    enabled: location.hasLocation && !hasCriteria,
+  });
+
   const { silentRefresh } = feed;
+  const { refresh: refreshLocation } = location;
+  const { refresh: refreshNearby } = nearby;
   useFocusEffect(
     useCallback(() => {
       silentRefresh();
-    }, [silentRefresh]),
+      // Profilden konum değişmiş olabilir: konumu sessizce yeniden oku (değişirse yakın bölüm yeniden çekilir),
+      // aynı konumda ise yakın ilanları tazele.
+      refreshLocation(true);
+      refreshNearby();
+    }, [silentRefresh, refreshLocation, refreshNearby]),
   );
 
   const open = useCallback(
@@ -193,10 +212,25 @@ export default function HomeScreen() {
           contentContainerStyle={styles.list}
           // Kart yüksekliği içeriğe göre değişir ("Pazarlık payı var" çipi ayrı satırda): getItemLayout kullanılmaz.
           ListHeaderComponent={
-            <View style={styles.listHeading}>
-              <Text style={styles.listTitle}>İlanlar</Text>
-              <Text style={styles.listSub}>{applied.city ?? 'Tüm iller'}</Text>
-            </View>
+            <>
+              {nearby.items.length > 0 ? (
+                <View style={styles.nearby}>
+                  <View style={styles.listHeading}>
+                    <Text style={styles.listTitle}>Sana en yakın ilanlar</Text>
+                    <Text style={styles.listSub}>
+                      {location.district} / {location.city}
+                    </Text>
+                  </View>
+                  {nearby.items.map((item) => (
+                    <ListingCardCompact key={item.id} item={item} onPress={open} />
+                  ))}
+                </View>
+              ) : null}
+              <View style={styles.listHeading}>
+                <Text style={styles.listTitle}>İlanlar</Text>
+                <Text style={styles.listSub}>{applied.city ?? 'Tüm iller'}</Text>
+              </View>
+            </>
           }
           ItemSeparatorComponent={() => <View style={{ height: CARD_GAP }} />}
           keyboardShouldPersistTaps="handled"
@@ -288,6 +322,7 @@ const styles = StyleSheet.create({
   badgeText: { fontSize: 11, fontWeight: '700', color: colors.white },
   // Çipler ekran kenarına kadar kaydırılsın diye başlığın yatay dolgusu kadar taşar.
   chips: { marginHorizontal: -spacing.md },
+  nearby: { gap: CARD_GAP, marginBottom: spacing.sm },
   listHeading: { paddingTop: spacing.sm, paddingBottom: spacing.sm + 4, gap: 2 },
   listTitle: { fontSize: typeScale.title, fontWeight: '800', color: colors.ink },
   listSub: { fontSize: typeScale.caption, color: colors.inkMuted },

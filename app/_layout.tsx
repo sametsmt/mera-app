@@ -3,8 +3,11 @@ import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 
+import { LocationGateError } from '@/components/location/LocationGateError';
+import { signOutAll } from '@/lib/socialAuth';
 import { AuthProvider, useAuth } from '@/providers/AuthProvider';
 import { FavoritesProvider } from '@/providers/FavoritesProvider';
+import { LocationProvider, useLocation } from '@/providers/LocationProvider';
 import { OnboardingProvider, useOnboarding } from '@/providers/OnboardingProvider';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -13,7 +16,9 @@ function RootNavigator() {
   const { session, loading } = useAuth();
   const { ready: onboardingReady } = useOnboarding();
   // Oturumsuz kullanıcıda tanıtım bayrağı okunana kadar (en fazla ~1,5 sn) splash açık kalır; oturum varsa beklenmez.
-  const waiting = loading || (!session && !onboardingReady);
+  // Oturumlu kullanıcıda profil konumu okunana kadar da (en çok ~8 sn) splash açık kalır.
+  const location = useLocation();
+  const waiting = loading || (!session && !onboardingReady) || (!!session && location.status === 'loading');
 
   useEffect(() => {
     if (!waiting) SplashScreen.hideAsync().catch(() => {});
@@ -22,6 +27,14 @@ function RootNavigator() {
   // Oturum kontrolü (ve gerekirse bayrak okuması) bitene kadar splash açık kalır; hiçbir ekran render edilmez.
   if (waiting) return null;
 
+  // Konum okunamadıysa uygulama ekranlarına geçilmez (konum zorunlu); yeniden dene ya da çıkış yap.
+  if (session && location.status === 'error') {
+    return <LocationGateError onRetry={() => location.refresh()} onSignOut={() => signOutAll()} />;
+  }
+
+  // Oturumlu ama geçerli konumu olmayan (yeni ve eski serbest metin konumlu) kullanıcı konum ekranına düşer.
+  const needsLocation = !!session && !location.hasLocation;
+
   return (
     <Stack
       screenOptions={{
@@ -29,7 +42,7 @@ function RootNavigator() {
         // Tüm Stack ekranlarında geri düğmesi yalnızca ok (önceki ekran adı yazılmaz). Yalnızca iOS'ta etkili.
         headerBackButtonDisplayMode: 'minimal',
       }}>
-      <Stack.Protected guard={!!session}>
+      <Stack.Protected guard={!!session && !needsLocation}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen
           name="listing/[id]"
@@ -56,6 +69,9 @@ function RootNavigator() {
           options={{ headerShown: true, title: 'İlanlarım', headerShadowVisible: false }}
         />
       </Stack.Protected>
+      <Stack.Protected guard={needsLocation}>
+        <Stack.Screen name="location-setup" options={{ gestureEnabled: false }} />
+      </Stack.Protected>
       <Stack.Protected guard={!session}>
         <Stack.Screen name="(auth)" />
       </Stack.Protected>
@@ -78,7 +94,9 @@ export default function RootLayout() {
       <StatusBar style="dark" />
       <FavoritesProvider>
         <OnboardingProvider>
-          <RootNavigator />
+          <LocationProvider>
+            <RootNavigator />
+          </LocationProvider>
         </OnboardingProvider>
       </FavoritesProvider>
     </AuthProvider>

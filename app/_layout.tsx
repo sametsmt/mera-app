@@ -85,6 +85,10 @@ function RootNavigator() {
           options={{ headerShown: true, title: 'Favorilerim', headerShadowVisible: false }}
         />
         <Stack.Screen
+          name="settings"
+          options={{ headerShown: true, title: 'Ayarlar', headerShadowVisible: false }}
+        />
+        <Stack.Screen
           name="nearby"
           options={{ headerShown: true, title: 'Sana Yakın İlanlar', headerShadowVisible: false }}
         />

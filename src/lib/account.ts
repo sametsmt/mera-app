@@ -2,6 +2,7 @@ import { signOutAll } from '@/lib/socialAuth';
 import { supabase } from '@/lib/supabase';
 
 const BUCKET = 'listing-images';
+const AVATAR_BUCKET = 'avatars';
 const LIST_PAGE = 100;
 const REMOVE_CHUNK = 100;
 
@@ -25,11 +26,11 @@ export function isDeleteConfirmed(input: string): boolean {
 }
 
 // Klasördeki dosyaların yolları (alt klasörler hariç), sayfalayarak.
-async function listFiles(folder: string): Promise<string[]> {
+async function listFiles(folder: string, bucket: string = BUCKET): Promise<string[]> {
   const paths: string[] = [];
   for (let offset = 0; ; offset += LIST_PAGE) {
     const { data, error } = await supabase.storage
-      .from(BUCKET)
+      .from(bucket)
       .list(folder, { limit: LIST_PAGE, offset, sortBy: { column: 'name', order: 'asc' } });
     if (error) throw new Error('storage list');
     if (!data || data.length === 0) break;
@@ -40,7 +41,8 @@ async function listFiles(folder: string): Promise<string[]> {
   return paths;
 }
 
-// Sıra: (a) active/sold ilanları gizle (b) storage dosyaları (c) hesabı sil (d) oturumu kapat.
+// Sıra: (a) active/sold ilanları gizle (b) storage dosyaları (ilan fotoğrafları + profil fotoğrafları) (c) hesabı sil
+// (profile_private numara satırı cascade ile gider) (d) oturumu kapat.
 // (a) ya da (b) hata verirse durulur, hesap silinmez ve yeniden denenebilir. (b)'den sonra (c) düşerse dosyalar
 // silinmiş ama hesap duruyor olabilir (ilanlar zaten gizlidir); yeniden denemek güvenlidir.
 export async function deleteMyAccount(userId: string, onStep?: (step: DeleteStep) => void): Promise<void> {
@@ -72,6 +74,20 @@ export async function deleteMyAccount(userId: string, onStep?: (step: DeleteStep
     // RLS yüzünden bazı dosyalar sessizce silinmemiş olabilir; hata sayılmaz, yalnızca loglanır.
     if ((data?.length ?? 0) < chunk.length) {
       console.warn(`Storage: ${chunk.length} dosyadan ${data?.length ?? 0} tanesi silindi.`);
+    }
+  }
+
+  // b2) Profil fotoğrafları (avatars/{uid}/...): public bucket'ta kalmasın.
+  let avatarPaths: string[];
+  try {
+    avatarPaths = await listFiles(userId, AVATAR_BUCKET);
+  } catch {
+    throw new AccountError('Dosyalarınız listelenemedi. Hesabınız silinmedi, lütfen tekrar deneyin.');
+  }
+  for (let i = 0; i < avatarPaths.length; i += REMOVE_CHUNK) {
+    const { error } = await supabase.storage.from(AVATAR_BUCKET).remove(avatarPaths.slice(i, i + REMOVE_CHUNK));
+    if (error) {
+      throw new AccountError('Dosyalarınız silinemedi. Hesabınız silinmedi, lütfen tekrar deneyin.');
     }
   }
 

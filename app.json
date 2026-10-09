@@ -48,8 +48,8 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "İlan fotoğraflarını seçebilmek için fotoğraflarınıza erişim gerekiyor.",
-          "cameraPermission": false,
+          "photosPermission": "İlan ve profil fotoğrafı seçebilmek için fotoğraflarına erişim gerekiyor.",
+          "cameraPermission": "Profil fotoğrafı çekebilmek için kameranı kullanmamız gerekiyor.",
           "microphonePermission": false
         }
       ],

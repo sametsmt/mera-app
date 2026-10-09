@@ -10,8 +10,10 @@
 --    başkası hiçbir yolla (doğrudan sorgu, gömme) okuyamaz. Numara doğrulanmaz (SMS yok).
 -- 3) get_listing_phone(listing_id): ilan sahibinin numarasını yalnızca show_phone = true iken döndürür.
 --    security definer olduğu için RLS'i atlar; bu yüzden ilan görünürlüğü ve engelleme koşullarını kendisi uygular
---    (listings_select_visible + listings_hide_blocked_sellers ile aynı kurallar: aktif ve süresi dolmamış ya da
---    çağıranın kendi ilanı; çağıran satıcıyı engellemiş olmamalı). Aksi halde null.
+--    (ilan görünürlüğü: aktif ve süresi dolmamış ya da çağıranın kendi ilanı) ve engelleme koşullarını kendisi uygular.
+--    Engelleme İKİ YÖNLÜDÜR: çağıran satıcıyı engellemişse YA DA satıcı çağıranı engellemişse null. (Bu fonksiyon,
+--    listings_hide_blocked_sellers politikasından bilerek daha sıkıdır; ilan görünürlük politikasına dokunulmaz.)
+--    Aksi halde null.
 -- 4) avatars bucket: public okuma (public URL), yazma/silme yalnızca kendi klasörü ({auth.uid()}/...). Dosya adı her
 --    yüklemede yenidir (önbellek); eski dosyayı istemci siler.
 --
@@ -105,10 +107,11 @@ begin
   from public.listings l
   where l.id = p_listing_id
     and ((l.status = 'active' and l.expires_at > now()) or l.seller_id = v_uid)
+    -- İki yönlü engel: ben satıcıyı engelledim YA DA satıcı beni engelledi.
     and not exists (
       select 1 from public.blocks b
-      where b.blocker_id = v_uid
-        and b.blocked_id = l.seller_id
+      where (b.blocker_id = v_uid and b.blocked_id = l.seller_id)
+         or (b.blocker_id = l.seller_id and b.blocked_id = v_uid)
     );
   if v_seller is null then
     return null;

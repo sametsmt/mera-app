@@ -4,6 +4,9 @@ import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/providers/AuthProvider';
 import type { Profile, ProfileUpdate } from '@/types/database';
 
+// 0008: profiles'ta yalnızca bu kolonlar okunabilir; select('*') izin hatası verir.
+const PROFILE_COLUMNS = 'id, full_name, avatar_url, account_type, city, district, created_at, updated_at';
+
 export function useProfile() {
   const { session } = useAuth();
   const userId = session?.user.id;
@@ -17,7 +20,7 @@ export function useProfile() {
     setError(null);
     const { data, error: err } = await supabase
       .from('profiles')
-      .select('*')
+      .select(PROFILE_COLUMNS)
       .eq('id', userId)
       .maybeSingle();
     if (err) setError('Profil yüklenemedi. Lütfen tekrar deneyin.');
@@ -36,7 +39,7 @@ export function useProfile() {
         .from('profiles')
         .update(values)
         .eq('id', userId)
-        .select('*')
+        .select(PROFILE_COLUMNS)
         .maybeSingle();
       if (err || !data) return false;
       setProfile(data);

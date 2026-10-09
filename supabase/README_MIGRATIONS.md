@@ -742,7 +742,7 @@ $$;
 ## 0008_profile_photo_phone.sql
 - **`profiles` kolon düzeyi SELECT:** tablo düzeyi `select` geri alınır; okunabilir kolonlar `id, full_name, avatar_url, account_type, city, district, created_at, updated_at`. Eski `phone` / `phone_verified` kolonları (0001'den kalma, hep null) ve ileride eklenecek kolonlar herkese açık olmaz. **İstemci `select('*')` kullanamaz** (izin hatası); `useProfile` açık kolon listesi kullanır. UPDATE yetkisi (`full_name, avatar_url, city, district`) değişmedi.
 - **`profile_private (user_id, phone, show_phone, updated_at)`:** numara ve "ilanlarımda göster" bayrağı. RLS: select/insert/update yalnızca sahibi. DELETE yok (hesap silinince cascade). `phone` normalize `05XXXXXXXXX` (check), numarasız `show_phone = true` olamaz (check). Doğrulama yok (SMS yok). Kolon yetkileri: select/insert `(user_id, phone, show_phone)`, update `(phone, show_phone)`. anon/public yok.
-- **`get_listing_phone(p_listing_id uuid) returns text`:** `security definer`, `set search_path = ''`. Numarayı yalnızca `show_phone = true` ve numara doluysa döndürür; ilan aktif ve süresi dolmamış ya da çağıranın kendi ilanı olmalı; çağıran satıcıyı engellemiş olmamalı (`listings_hide_blocked_sellers` ile aynı tek yönlü kural). Aksi halde `null` (varlık/sahip/engel bilgisi sızmaz). Oturumsuz çağrı `Oturum gerekli` (42501). `execute` yalnızca `authenticated`.
+- **`get_listing_phone(p_listing_id uuid) returns text`:** `security definer`, `set search_path = ''`. Numarayı yalnızca `show_phone = true` ve numara doluysa döndürür; ilan aktif ve süresi dolmamış ya da çağıranın kendi ilanı olmalı; engelleme **iki yönlü**: çağıran satıcıyı engellemişse YA DA satıcı çağıranı engellemişse `null` (ilan görünürlük politikasından bilerek daha sıkı, o politikaya dokunulmaz). Aksi halde `null` (varlık/sahip/engel bilgisi sızmaz). Oturumsuz çağrı `Oturum gerekli` (42501). `execute` yalnızca `authenticated`.
 - **`avatars` bucket:** public okuma, 1 MB, jpeg/png/webp. Yazma/silme yalnızca `{auth.uid()}/...`. UPDATE policy yok (her yükleme yeni dosya). Eski dosyayı istemci siler; hesap silinirken `src/lib/account.ts` `avatars/{uid}` klasörünü de siler.
 - **Mevcut kullanıcılar:** `profile_private` boş başlar (satır yok = numara yok, gösterim kapalı). Uygulama ilk kayıtta `upsert` eder. Davranış: `show_phone` kapalıyken ya da satır yokken ilan detayı eski `listings.contact_phone`'a düşer (varsa o numara görünmeye devam eder).
 - Çalıştırma: SQL Editor → New query → dosyayı yapıştır → Run. 0007'den sonra. **Henüz çalıştırılmadı; aşağıdaki test de çalıştırılmadı.**
@@ -844,13 +844,33 @@ begin
   v_t := public.get_listing_phone(v_l);
   if v_t is distinct from '05321234567' then raise exception 'TEST BAŞARISIZ: show_phone=true iken numara dönmedi (%)', coalesce(v_t, 'null'); end if;
 
-  -- 7) B satıcıyı engelleyince null
+  -- 7) B satıcıyı engelleyince null (alıcı -> satıcı yönü)
   insert into blocks (blocker_id, blocked_id) values (v_b, v_a);
   v_t := public.get_listing_phone(v_l);
   if v_t is not null then raise exception 'TEST BAŞARISIZ: engellenen satıcının numarası döndü'; end if;
   delete from blocks where blocker_id = v_b and blocked_id = v_a;
   v_t := public.get_listing_phone(v_l);
   if v_t is null then raise exception 'TEST BAŞARISIZ: engel kalkınca numara dönmedi'; end if;
+  reset role;
+
+  -- 7b) Ters yön: A (satıcı) B'yi engelleyince B için null
+  perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  insert into blocks (blocker_id, blocked_id) values (v_a, v_b);
+  reset role;
+  perform set_config('request.jwt.claims', json_build_object('sub', v_b, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  v_t := public.get_listing_phone(v_l);
+  if v_t is not null then raise exception 'TEST BAŞARISIZ: satıcının engellediği alıcı numarayı aldı'; end if;
+  reset role;
+  perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  delete from blocks where blocker_id = v_a and blocked_id = v_b;
+  reset role;
+  perform set_config('request.jwt.claims', json_build_object('sub', v_b, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  v_t := public.get_listing_phone(v_l);
+  if v_t is null then raise exception 'TEST BAŞARISIZ: ters engel kalkınca numara dönmedi'; end if;
   reset role;
 
   -- 8) süresi dolmuş ve removed ilan: B için null, A (sahip) için numara

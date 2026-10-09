@@ -1,11 +1,11 @@
 export type AccountType = 'bireysel' | 'kurumsal';
 
+// İstemcinin okuyabildiği kolonlar (0008: kolon düzeyi select). phone / phone_verified tabloda durur ama okunamaz;
+// numara profile_private'tadır. Bu yüzden profiles için select('*') KULLANMA.
 export type Profile = {
   id: string;
   full_name: string | null;
   avatar_url: string | null;
-  phone: string | null;
-  phone_verified: boolean;
   account_type: AccountType;
   city: string | null;
   district: string | null;
@@ -17,6 +17,20 @@ export type Profile = {
 export type ProfileUpdate = Partial<
   Pick<Profile, 'full_name' | 'avatar_url' | 'city' | 'district'>
 >;
+
+// 0008: yalnızca sahibi okur/yazar. phone normalize 05XXXXXXXXX; numarasız show_phone = true olamaz.
+export type ProfilePrivate = {
+  user_id: string;
+  phone: string | null;
+  show_phone: boolean;
+  updated_at: string;
+};
+
+export type ProfilePrivateUpsert = {
+  user_id: string;
+  phone: string | null;
+  show_phone: boolean;
+};
 
 export type Category = {
   id: number;
@@ -170,6 +184,20 @@ export type Database = {
         Update: ProfileUpdate;
         Relationships: [];
       };
+      profile_private: {
+        Row: ProfilePrivate;
+        Insert: ProfilePrivateUpsert;
+        Update: Partial<Pick<ProfilePrivate, 'phone' | 'show_phone'>>;
+        Relationships: [
+          {
+            foreignKeyName: 'profile_private_user_id_fkey';
+            columns: ['user_id'];
+            isOneToOne: true;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       categories: {
         Row: Category;
         Insert: never;
@@ -308,6 +336,11 @@ export type Database = {
       delete_my_account: {
         Args: Record<string, never>;
         Returns: undefined;
+      };
+      // 0008: ilan sahibinin numarası; yalnızca show_phone = true, ilan görünür ve iki yönlü engel yokken, aksi halde null.
+      get_listing_phone: {
+        Args: { p_listing_id: string };
+        Returns: string | null;
       };
       renew_listing: {
         Args: { p_listing_id: string };

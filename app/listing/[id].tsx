@@ -22,6 +22,7 @@ import {
   setListingStatus,
   type ListingDetail,
 } from '@/lib/listings';
+import { useListingPhone } from '@/hooks/useListingPhone';
 import { useAuth } from '@/providers/AuthProvider';
 import { colors, fontSize, radius, spacing, typeScale } from '@/theme';
 
@@ -40,6 +41,11 @@ export default function ListingDetailScreen() {
   const [busy, setBusy] = useState(false);
   const loaded = useRef(false);
   const userId = session?.user.id;
+  // Satıcının profil telefonu (get_listing_phone): yalnızca satıcı göstermeyi açtıysa gelir; yoksa eski contact_phone.
+  const sellerPhone = useListingPhone(
+    String(id),
+    state.kind === 'ready' && state.listing.seller_id !== userId,
+  );
 
   // İlk yüklemede spinner; sonraki odaklanmalarda (düzenlemeden dönüş vb.) sessizce tazelenir.
   const load = useCallback(async () => {
@@ -200,7 +206,9 @@ export default function ListingDetailScreen() {
               <View style={styles.sellerCard}>
                 <Text style={styles.sectionTitle}>Satıcı</Text>
                 <SellerCard seller={l.profiles} />
-                <ContactActions phone={l.contact_phone} isOwn={false} />
+                {sellerPhone.ready ? (
+                  <ContactActions phone={sellerPhone.phone ?? l.contact_phone} isOwn={false} />
+                ) : null}
               </View>
               <ModerationActions
                 listingId={l.id}

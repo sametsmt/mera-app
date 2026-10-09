@@ -12,9 +12,9 @@ import {
   View,
 } from 'react-native';
 
-import { Avatar } from '@/components/Avatar';
 import { Button } from '@/components/Button';
 import { LocationPicker } from '@/components/location/LocationPicker';
+import { AvatarPicker } from '@/components/profile/AvatarPicker';
 import { MenuCard, MenuRow } from '@/components/profile/MenuRow';
 import { confirmAction } from '@/lib/confirm';
 import { openSupportMail } from '@/lib/support';
@@ -101,7 +101,12 @@ export default function ProfileScreen() {
         keyboardDismissMode="on-drag"
         automaticallyAdjustKeyboardInsets>
         <View style={styles.header}>
-          <Avatar uri={profile.avatar_url} name={profile.full_name} />
+          <AvatarPicker
+            userId={profile.id}
+            uri={profile.avatar_url}
+            name={profile.full_name}
+            onSaveUrl={(url) => update({ avatar_url: url })}
+          />
           <Text style={styles.name} numberOfLines={1}>
             {profile.full_name || 'İsimsiz kullanıcı'}
           </Text>
@@ -136,6 +141,7 @@ export default function ProfileScreen() {
           {/* typedRoutes tipleri dev server ile üretilir; yeni rotalar ilk başlatmaya kadar tipte yoktur. */}
           <MenuRow icon="heart-outline" label="Favorilerim" onPress={() => router.push('/favorites' as Href)} />
           <MenuRow icon="ban-outline" label="Engellediklerim" onPress={() => router.push('/blocked-users' as Href)} />
+          <MenuRow icon="settings-outline" label="Ayarlar" onPress={() => router.push('/settings' as Href)} />
         </MenuCard>
 
         <Text style={styles.sectionTitle}>Yasal ve destek</Text>

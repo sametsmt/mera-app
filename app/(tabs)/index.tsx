@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BrandLogo } from '@/components/brand/BrandLogo';
 import { Button } from '@/components/Button';
+import { NotificationBell } from '@/components/NotificationBell';
 import { CategoryCards } from '@/components/listing/CategoryCards';
 import {
   FeedFilterSheet,
@@ -113,15 +114,18 @@ export default function HomeScreen() {
       <View style={[styles.header, { paddingTop: insets.top + spacing.sm }]}>
         <View style={styles.topRow}>
           <BrandLogo tone="onLight" size="sm" align="start" showSlogan={false} />
-          <Pressable
-            // typedRoutes tipleri dev server ile üretilir; yeni rotalar ilk başlatmaya kadar tipte yoktur.
-            onPress={() => router.push('/favorites' as Href)}
-            hitSlop={8}
-            style={styles.heartButton}
-            accessibilityRole="button"
-            accessibilityLabel="Favorilerim">
-            <Ionicons name="heart-outline" size={26} color={colors.ink} />
-          </Pressable>
+          <View style={styles.topActions}>
+            {/* typedRoutes tipleri dev server ile üretilir; yeni rotalar ilk başlatmaya kadar tipte yoktur. */}
+            <NotificationBell onPress={() => router.push('/notifications' as Href)} />
+            <Pressable
+              onPress={() => router.push('/favorites' as Href)}
+              hitSlop={8}
+              style={styles.heartButton}
+              accessibilityRole="button"
+              accessibilityLabel="Favorilerim">
+              <Ionicons name="heart-outline" size={26} color={colors.ink} />
+            </Pressable>
+          </View>
         </View>
         <View style={styles.searchRow}>
           <View style={styles.searchBox}>
@@ -281,6 +285,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background,
   },
   topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44 },
+  topActions: { flexDirection: 'row', alignItems: 'center' },
   heartButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   searchRow: { flexDirection: 'row', gap: spacing.sm, alignItems: 'center' },
   searchBox: {

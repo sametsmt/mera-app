@@ -49,3 +49,6 @@ example
 # local env
 .env
 docs/design/
+
+# AI kaynak görselleri (sıkıştırılmamış orijinaller)
+assets/_kaynak/

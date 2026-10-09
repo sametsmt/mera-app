@@ -15,7 +15,6 @@ export const colors = {
   mustard: '#E2A72E',
   forestDeep: '#12301A',
   scrim: 'rgba(10, 25, 12, 0.28)',
-  skyPlaceholder: '#E9EFE2',
   softGreen: '#D5E8CE',
   // TAHMİN: referans görselden gözle alınmış değerler; piksel örneklemesi yapılmadı. Değiştirmek için tek yer burası.
   limeOnDark: '#C5E063', // koyu zeminde başlık vurgusu

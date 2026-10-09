@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Image, StyleSheet, Text, View, type TextStyle } from 'react-native';
 
 import { BrandLogo } from '@/components/brand/BrandLogo';
+import { FadeScrim } from '@/components/onboarding/FadeScrim';
 import { ONBOARDING_IMAGES, TEMP_ART_EMOJI } from '@/constants/onboardingImages';
 import { colors, fontSize, radius, spacing } from '@/theme';
 
@@ -29,36 +30,14 @@ function Title({ parts, color, highlight, style }: { parts: TitlePart[]; color: 
   );
 }
 
-// Kademeli (gradyansız) koyu katman: yeni paket olmadan alttan yukarı koyulaşma görünümü.
-function ScrimStack({ fractions }: { fractions: number[] }) {
-  return (
-    <>
-      {fractions.map((f) => (
-        <View
-          key={f}
-          pointerEvents="none"
-          style={[styles.scrim, { height: `${f * 100}%`, backgroundColor: colors.scrim }]}
-        />
-      ))}
-    </>
-  );
-}
-
 export function SlideOne({ width, height, topInset, bottomInset }: SlideProps) {
   const image = ONBOARDING_IMAGES.slide1;
   return (
     <View style={{ width, height, backgroundColor: colors.forestDeep }}>
-      {image ? (
-        <Image source={image} style={StyleSheet.absoluteFill} resizeMode="cover" accessible={false} />
-      ) : (
-        <>
-          <View style={[styles.sky, { height: height * 0.5 }]} />
-          <Text style={[styles.emoji, { top: height * 0.34, fontSize: 130 }]} {...HIDDEN_FROM_A11Y}>
-            {TEMP_ART_EMOJI.slide1}
-          </Text>
-        </>
-      )}
-      <ScrimStack fractions={[0.55, 0.42, 0.3]} />
+      <Image source={image} style={StyleSheet.absoluteFill} resizeMode="cover" accessible={false} />
+      {/* Üstte açık sis: yeşil MERA yazısı gökyüzünde okunur kalsın. Altta koyu geçiş: beyaz metin için. */}
+      <FadeScrim edge="top" height={topInset + 190} peak={0.6} hold={0.6} rgb="255,255,255" />
+      <FadeScrim edge="bottom" height="62%" peak={0.55} hold={0.6} />
 
       <View style={[styles.logoBox, { top: topInset + 56 }]}>
         <BrandLogo tone="onLight" size="lg" align="start" />
@@ -138,15 +117,11 @@ function DecorPill({ icon, label }: { icon: keyof typeof Ionicons.glyphMap; labe
 export function SlideThree({ width, height, topInset, bottomInset }: SlideProps) {
   const image = ONBOARDING_IMAGES.slide3;
   return (
-    <View style={{ width, height, backgroundColor: '#2A2A1C' }}>
-      {image ? (
-        <Image source={image} style={StyleSheet.absoluteFill} resizeMode="cover" accessible={false} />
-      ) : (
-        <Text style={[styles.emoji, { top: height * 0.5, fontSize: 150, opacity: 0.35 }]} {...HIDDEN_FROM_A11Y}>
-          {TEMP_ART_EMOJI.slide3}
-        </Text>
-      )}
-      <ScrimStack fractions={[1, 0.7, 0.4]} />
+    <View style={{ width, height, backgroundColor: colors.forestDeep }}>
+      <Image source={image} style={StyleSheet.absoluteFill} resizeMode="cover" accessible={false} />
+      {/* Metin üstte: üstten aşağı koyu geçiş. Ara/WhatsApp haplarının altına hafif alt geçiş. */}
+      <FadeScrim edge="top" height={topInset + 330} peak={0.6} hold={0.7} />
+      <FadeScrim edge="bottom" height="38%" peak={0.3} hold={0.4} />
 
       <View style={[styles.textBlock, { paddingTop: topInset + 16 }]}>
         <View style={[styles.tile, styles.tileOnDark]} {...HIDDEN_FROM_A11Y}>
@@ -180,9 +155,6 @@ export function SlideThree({ width, height, topInset, bottomInset }: SlideProps)
 const styles = StyleSheet.create({
   title: { fontSize: 34, lineHeight: 40, fontWeight: '800', maxWidth: 300 },
   subtitle: { fontSize: fontSize.md, lineHeight: 22, maxWidth: 300 },
-  sky: { position: 'absolute', top: 0, left: 0, right: 0, backgroundColor: colors.skyPlaceholder },
-  emoji: { position: 'absolute', alignSelf: 'center', textAlign: 'center' },
-  scrim: { position: 'absolute', left: 0, right: 0, bottom: 0 },
   logoBox: { position: 'absolute', left: spacing.lg },
   bottomBlock: { position: 'absolute', left: spacing.lg, right: spacing.lg, gap: spacing.sm },
   counter: {

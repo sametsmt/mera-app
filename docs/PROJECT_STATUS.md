@@ -339,7 +339,7 @@ Ekranlar: `listing/[id].tsx` (butonlar `OwnerActions`), `listing/edit/[id].tsx`.
 ### Mesajlaşma: 0011 ve 0012 (veritabanı; 0011 ve 0012 Supabase'de uygulandı, testleri geçti (Samet bildirdi))
 - **0011:** konuşma satırında ve sohbet şeridinde ilan fotoğrafı (`listing_thumb_path`, `list_conversations` / `get_conversation`).
 - **0012 (5C):** konuşma şikayeti (`report_conversation`, `conversation_reports`), hız sınırı (MR001), kopya mesaj koruması (MR002), şikayet sınırı (MR003).
-- **5C istemci tarafı henüz yapılmadı:** sohbet ekranı ⋯ menüsü, `reportConversation`, parametreli `ReportSheet`, `messagingErrors.ts`, `database.ts` tipi. Şikayet kanıtı mesaj metni içerir; `legal.ts` / gizlilik metni henüz güncellenmedi.
+- **5C istemci tarafı yapıldı, simülatörde denendi (Samet bildirdi):** sohbet ekranı ⋯ menüsü, `reportConversation`, parametreli `ReportSheet`, `messagingErrors.ts`, `database.ts` tipi. Şikayet kanıtı mesaj metni içerir; `legal.ts` / gizlilik metni henüz güncellenmedi.
 - Dönem projesi (GoF kalıpları, `PATTERNS.md`) ayrı dalda: `stage-donem-projesi`.
 
 ## 8. Feed ve sayfalama

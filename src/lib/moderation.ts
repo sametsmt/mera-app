@@ -1,5 +1,5 @@
 import { supabase } from '@/lib/supabase';
-import type { ReportReason } from '@/types/database';
+import type { ConversationReportReason, ReportReason } from '@/types/database';
 
 export const REPORT_REASONS: { value: ReportReason; label: string }[] = [
   { value: 'yaniltici', label: 'Yanıltıcı ilan' },
@@ -12,10 +12,37 @@ export const REPORT_REASONS: { value: ReportReason; label: string }[] = [
 export const MAX_REPORT_NOTE = 500;
 export const MIN_NOTE_FOR_OTHER = 5;
 
+export const CONVERSATION_REPORT_REASONS: { value: ConversationReportReason; label: string }[] = [
+  { value: 'spam', label: 'Spam' },
+  { value: 'sahte_dolandiricilik', label: 'Dolandırıcılık' },
+  { value: 'taciz', label: 'Taciz' },
+  { value: 'uygunsuz_icerik', label: 'Uygunsuz içerik' },
+  { value: 'diger', label: 'Diğer' },
+];
+
+// ReportSheet'in başlığı, sebep listesi ve not kuralı.
+export type ReportConfig<R extends string> = {
+  title: string;
+  reasons: { value: R; label: string }[];
+  validate: (reason: R | null, note: string) => string | null;
+};
+
+export const LISTING_REPORT: ReportConfig<ReportReason> = {
+  title: 'İlanı şikayet et',
+  reasons: REPORT_REASONS,
+  validate: validateReport,
+};
+
+export const CONVERSATION_REPORT: ReportConfig<ConversationReportReason> = {
+  title: 'Kullanıcıyı şikayet et',
+  reasons: CONVERSATION_REPORT_REASONS,
+  validate: validateReport,
+};
+
 export class ModerationError extends Error {}
 
 // Boşsa geçerli; metin hatalıysa kullanıcıya gösterilecek mesaj. DB check'leriyle aynı kurallar.
-export function validateReport(reason: ReportReason | null, note: string): string | null {
+export function validateReport(reason: string | null, note: string): string | null {
   if (!reason) return 'Şikayet sebebini seçin.';
   const trimmed = note.trim();
   if (trimmed.length > MAX_REPORT_NOTE) return `Not en fazla ${MAX_REPORT_NOTE} karakter olabilir.`;

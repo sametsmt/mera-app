@@ -6,25 +6,22 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button } from '@/components/Button';
 import { FormSection } from '@/components/listing/FormSection';
 import { TextField } from '@/components/listing/TextField';
-import {
-  MAX_REPORT_NOTE,
-  REPORT_REASONS,
-  validateReport,
-} from '@/lib/moderation';
+import { MAX_REPORT_NOTE, type ReportConfig } from '@/lib/moderation';
 import { colors, fontSize, radius, spacing } from '@/theme';
-import type { ReportReason } from '@/types/database';
 
-type Props = {
+type Props<R extends string> = {
+  config: ReportConfig<R>;
   visible: boolean;
   submitting: boolean;
-  onSubmit: (reason: ReportReason, note: string) => void;
+  onSubmit: (reason: R, note: string) => void;
   onClose: () => void;
 };
 
-// İlan şikayeti: sebep seçimi + isteğe bağlı not ("Diğer" için not zorunlu). Gönderme işini çağıran yapar.
-export function ReportSheet({ visible, submitting, onSubmit, onClose }: Props) {
+// Şikayet formu (ilan ya da konuşma; başlık, sebepler ve not kuralı config'ten): sebep seçimi + isteğe bağlı not
+// ("Diğer" için not zorunlu). Gönderme işini çağıran yapar.
+export function ReportSheet<R extends string>({ config, visible, submitting, onSubmit, onClose }: Props<R>) {
   const insets = useSafeAreaInsets();
-  const [reason, setReason] = useState<ReportReason | null>(null);
+  const [reason, setReason] = useState<R | null>(null);
   const [note, setNote] = useState('');
   const [showError, setShowError] = useState(false);
 
@@ -36,7 +33,7 @@ export function ReportSheet({ visible, submitting, onSubmit, onClose }: Props) {
     setShowError(false);
   }, [visible]);
 
-  const error = validateReport(reason, note);
+  const error = config.validate(reason, note);
 
   function submit() {
     if (error || !reason) {
@@ -52,7 +49,7 @@ export function ReportSheet({ visible, submitting, onSubmit, onClose }: Props) {
         <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Kapat" />
         <View style={[styles.sheet, { paddingBottom: insets.bottom + spacing.md }]}>
           <View style={styles.header}>
-            <Text style={styles.title}>İlanı şikayet et</Text>
+            <Text style={styles.title}>{config.title}</Text>
             <Pressable onPress={onClose} hitSlop={12} accessibilityRole="button" accessibilityLabel="Kapat">
               <Ionicons name="close" size={26} color={colors.text} />
             </Pressable>
@@ -61,7 +58,7 @@ export function ReportSheet({ visible, submitting, onSubmit, onClose }: Props) {
           <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>
             <FormSection label="Sebep" required error={showError && !reason ? error ?? undefined : undefined}>
               <View style={styles.reasons}>
-                {REPORT_REASONS.map((r) => {
+                {config.reasons.map((r) => {
                   const active = r.value === reason;
                   return (
                     <Pressable

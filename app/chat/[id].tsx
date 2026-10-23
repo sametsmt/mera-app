@@ -1,7 +1,10 @@
+import { Ionicons } from '@expo/vector-icons';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
 import {
+  ActionSheetIOS,
   ActivityIndicator,
+  Alert,
   FlatList,
   KeyboardAvoidingView,
   Platform,
@@ -13,11 +16,16 @@ import {
 
 import { Button } from '@/components/Button';
 import { EmptyState } from '@/components/EmptyState';
+import { ReportSheet } from '@/components/listing/ReportSheet';
 import { ChatComposer } from '@/components/messages/ChatComposer';
 import { ListingThumb } from '@/components/messages/ListingThumb';
 import { MessageBubble } from '@/components/messages/MessageBubble';
 import { useChat } from '@/hooks/useChat';
+import { confirmAction } from '@/lib/confirm';
+import { MessagingError, reportConversation } from '@/lib/messaging';
+import { CONVERSATION_REPORT, ModerationError, blockUser } from '@/lib/moderation';
 import { colors, fontSize, spacing, typeScale } from '@/theme';
+import type { ConversationReportReason } from '@/types/database';
 
 // Sohbet ekranı (kök Stack, çubuksuz). Ters (inverted) liste: en yeni mesaj altta, yukarı kaydırınca eski sayfalar
 // yüklenir. Mesajlar düz metindir. Yazma kutusu yalnızca can_send iken; değilse genel metin.
@@ -27,6 +35,9 @@ export default function ChatScreen() {
   const chat = useChat(String(id));
   const wrapRef = useRef<View>(null);
   const [offset, setOffset] = useState(0);
+  const [reportOpen, setReportOpen] = useState(false);
+  const [reporting, setReporting] = useState(false);
+  const [blocking, setBlocking] = useState(false);
 
   const title = chat.meta?.other_full_name?.trim() || 'Sohbet';
 
@@ -63,6 +74,70 @@ export default function ChatScreen() {
   }
 
   const meta = chat.meta;
+  const userId = chat.userId;
+  const otherName = meta.other_full_name?.trim() || 'Bu kullanıcı';
+
+  async function confirmBlock() {
+    if (blocking || !userId) return;
+    const yes = await confirmAction({
+      title: 'Kullanıcıyı engelle',
+      message:
+        `${otherName} adlı kullanıcının ilanlarını görmeyeceksin ve bu konuşmaya mesaj gönderemeyeceksin. ` +
+        'Engeli Profil > Engellediklerim bölümünden kaldırabilirsin.',
+      confirmText: 'Engelle',
+      destructive: true,
+    });
+    if (!yes) return;
+    setBlocking(true);
+    try {
+      await blockUser(userId, meta.other_user_id);
+      router.back();
+    } catch (e) {
+      Alert.alert('Engellenemedi', e instanceof ModerationError ? e.message : 'Lütfen tekrar dene.');
+    } finally {
+      setBlocking(false);
+    }
+  }
+
+  async function submitReport(reason: ConversationReportReason, note: string) {
+    if (reporting) return;
+    setReporting(true);
+    try {
+      await reportConversation(meta.conversation_id, reason, note);
+      setReportOpen(false);
+      Alert.alert('Teşekkürler. Şikayetin incelenecek.', 'İstersen bu kullanıcıyı engelleyebilirsin.', [
+        { text: 'Şimdi değil', style: 'cancel' },
+        { text: 'Engelle', style: 'destructive', onPress: () => void confirmBlock() },
+      ]);
+    } catch (e) {
+      Alert.alert('Şikayet gönderilemedi', e instanceof MessagingError ? e.message : 'Lütfen tekrar dene.');
+    } finally {
+      setReporting(false);
+    }
+  }
+
+  function openMenu() {
+    const report = () => setReportOpen(true);
+    if (Platform.OS === 'ios') {
+      ActionSheetIOS.showActionSheetWithOptions(
+        {
+          options: ['Kullanıcıyı şikayet et', 'Engelle', 'Vazgeç'],
+          destructiveButtonIndex: 1,
+          cancelButtonIndex: 2,
+        },
+        (i) => {
+          if (i === 0) report();
+          else if (i === 1) void confirmBlock();
+        },
+      );
+      return;
+    }
+    Alert.alert(title, undefined, [
+      { text: 'Kullanıcıyı şikayet et', onPress: report },
+      { text: 'Engelle', style: 'destructive', onPress: () => void confirmBlock() },
+      { text: 'Vazgeç', style: 'cancel' },
+    ]);
+  }
 
   return (
     <View
@@ -70,7 +145,28 @@ export default function ChatScreen() {
       style={styles.flex}
       // Klavye kaydırma payı: ekran üstünden bu görünümün üstüne olan uzaklık (başlık yüksekliği).
       onLayout={() => wrapRef.current?.measureInWindow((_x, y) => setOffset(y))}>
-      <Stack.Screen options={{ title }} />
+      <Stack.Screen
+        options={{
+          title,
+          headerRight: () => (
+            <Pressable
+              onPress={openMenu}
+              hitSlop={12}
+              disabled={blocking}
+              accessibilityRole="button"
+              accessibilityLabel="Seçenekler">
+              <Ionicons name="ellipsis-horizontal" size={24} color={colors.text} />
+            </Pressable>
+          ),
+        }}
+      />
+      <ReportSheet
+        config={CONVERSATION_REPORT}
+        visible={reportOpen}
+        submitting={reporting}
+        onSubmit={submitReport}
+        onClose={() => setReportOpen(false)}
+      />
       <KeyboardAvoidingView
         style={styles.flex}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}

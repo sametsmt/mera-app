@@ -1,5 +1,6 @@
+import { messagingLimitMessage, type RpcErrorLike } from '@/lib/messagingErrors';
 import { supabase } from '@/lib/supabase';
-import type { ConversationRow, Message } from '@/types/database';
+import type { ConversationReportReason, ConversationRow, Message } from '@/types/database';
 
 export const MAX_BODY = 1000;
 export const MESSAGE_PAGE = 30;
@@ -8,7 +9,7 @@ export const CONVERSATION_PAGE = 20;
 // conversations ve messages için select('*') kullanılamaz (okundu kolonları yetkisiz): açık kolon listesi.
 const MESSAGE_COLUMNS = 'id, conversation_id, sender_id, body, created_at';
 
-export type MessagingErrorKind = 'blocked' | 'validation' | 'own' | 'network';
+export type MessagingErrorKind = 'blocked' | 'validation' | 'own' | 'limit' | 'network';
 
 export class MessagingError extends Error {
   kind: MessagingErrorKind;
@@ -28,8 +29,11 @@ export function validBody(body: string): boolean {
   return n >= 1 && n <= MAX_BODY;
 }
 
-// RPC hataları: 42501 = engel/yetki/ilan uygun değil (genel metin, ayrım sızdırılmaz), 22023 = geçersiz parametre.
-function mapError(error: { code?: string; message?: string }, context: 'start' | 'send'): MessagingError {
+// RPC hataları: 42501 = engel/yetki/ilan uygun değil (genel metin, ayrım sızdırılmaz), 22023 = geçersiz parametre,
+// MR001/MR002 = hız ve kopya sınırı (0012; code ve hint sarmalanmadan önce Supabase hatasından okunur).
+function mapError(error: RpcErrorLike, context: 'start' | 'send'): MessagingError {
+  const limit = messagingLimitMessage(error);
+  if (limit) return new MessagingError('limit', limit);
   if (error.code === '42501') {
     return new MessagingError(
       'blocked',
@@ -43,6 +47,14 @@ function mapError(error: { code?: string; message?: string }, context: 'start' |
     return new MessagingError('validation', 'Mesaj 1 ile 1000 karakter arasında olmalı.');
   }
   return new MessagingError('network', 'Mesaj gönderilemedi. Bağlantını kontrol edip tekrar dene.');
+}
+
+// report_conversation hataları: MR003 (0012) yardımcıdan; 42501 = konuşmanın tarafı değilsin ya da konuşma yok.
+function mapReportError(error: RpcErrorLike): MessagingError {
+  const limit = messagingLimitMessage(error);
+  if (limit) return new MessagingError('limit', limit);
+  if (error.code === '42501') return new MessagingError('blocked', 'Bu konuşma şikayet edilemiyor.');
+  return new MessagingError('network', 'Şikayet gönderilemedi. Lütfen tekrar dene.');
 }
 
 export async function fetchConversations(limit: number, before?: string | null): Promise<ConversationRow[]> {
@@ -95,6 +107,20 @@ export async function sendMessage(conversationId: string, body: string): Promise
   });
   if (error || !data) throw mapError(error ?? {}, 'send');
   return data;
+}
+
+// Yalnızca RPC; tabloya doğrudan yazılmaz. Not boşsa null gönderilir.
+export async function reportConversation(
+  conversationId: string,
+  reason: ConversationReportReason,
+  note: string,
+): Promise<void> {
+  const { error } = await supabase.rpc('report_conversation', {
+    p_conversation_id: conversationId,
+    p_reason: reason,
+    p_note: note.trim() || null,
+  });
+  if (error) throw mapReportError(error);
 }
 
 // En yeni önce; before verilirse yalnızca ondan eski mesajlar.

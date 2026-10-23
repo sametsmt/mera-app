@@ -4,7 +4,7 @@ import { Alert, StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
 import { ReportSheet } from '@/components/listing/ReportSheet';
 import { confirmAction } from '@/lib/confirm';
-import { ModerationError, blockUser, reportListing } from '@/lib/moderation';
+import { LISTING_REPORT, ModerationError, blockUser, reportListing } from '@/lib/moderation';
 import { useAuth } from '@/providers/AuthProvider';
 import { spacing } from '@/theme';
 import type { ReportReason } from '@/types/database';
@@ -85,6 +85,7 @@ export function ModerationActions({ listingId, sellerId, sellerName, onBlocked }
         style={styles.flex}
       />
       <ReportSheet
+        config={LISTING_REPORT}
         visible={reportOpen}
         submitting={submitting}
         onSubmit={submitReport}

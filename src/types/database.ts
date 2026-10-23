@@ -141,6 +141,8 @@ export type ReportReason =
   | 'uygunsuz_icerik'
   | 'yasakli_urun'
   | 'diger';
+// Konuşma şikayeti sebepleri (0012 report_conversation).
+export type ConversationReportReason = 'spam' | 'sahte_dolandiricilik' | 'taciz' | 'uygunsuz_icerik' | 'diger';
 export type ReportStatus = 'open' | 'reviewed' | 'dismissed' | 'actioned';
 
 // İstemci reports'u okuyamaz (SELECT yok); bu tip yalnızca service_role/admin içindir (Aşama 5).
@@ -395,6 +397,10 @@ export type Database = {
       send_message: {
         Args: { p_conversation_id: string; p_body: string };
         Returns: string;
+      };
+      report_conversation: {
+        Args: { p_conversation_id: string; p_reason: string; p_note: string | null };
+        Returns: undefined;
       };
       mark_conversation_read: {
         Args: { p_conversation_id: string };

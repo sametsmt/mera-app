@@ -1584,5 +1584,11 @@ begin
 end $$;
 ```
 
+## 0011_conversation_listing_thumb.sql
+`list_conversations` ve `get_conversation` dönüşüne `listing_thumb_path` eklenir: ilanın ilk fotoğrafı (thumb yoksa tam yol); ilan silinmişse ya da fotoğraf yoksa null. Dönüş tablosu değiştiği için iki fonksiyon silinip yeniden oluşturulur. `listing_images` politikasına dokunulmaz. Test: `supabase/tests/0011_conversation_listing_thumb_test.sql`. **Supabase'de uygulandı, testleri geçti (Samet bildirdi).**
+
+## 0012_messaging_safety.sql
+Aşama 5C veritabanı tarafı: `conversation_reports` tablosu (RLS açık, politika yok; yalnızca `report_conversation` RPC yazar, yalnızca service_role okur; kanıt olarak son 30 mesaj kopyalanır), hız sınırı ve kopya mesaj koruması (`start_conversation` ve `send_message` aynı imzayla yeniden yazıldı). Yeni hata kodları: MR001 (hız sınırı), MR002 (kopya mesaj), MR003 (çok şikayet). Test: `supabase/tests/0012_messaging_safety_test.sql`. **Supabase'de uygulandı, testleri geçti (Samet bildirdi).** İstemci tarafı (⋯ menüsü, `reportConversation`, `messagingErrors.ts`) henüz yapılmadı.
+
 ## Bilinen eksik
 - İlan silme akışı (`deleteListing`) önce ilanı `removed` yapar, sonra storage dosyalarını (tam kopya + thumb), sonra ilan satırını siler. Araya hata girerse ilan gizli "Kaldırıldı" olarak kalır ve tekrar silinebilir; yetim dosya bırakmaz. Kalan boşluk: uygulama silme akışı başlamadan, fotoğraf yükleme sırasında kapanırsa (oluşturma/düzenleme) yüklenmiş ama hiçbir satıra bağlanmamış dosyalar kalabilir; şimdilik temizleyen bir iş yok.

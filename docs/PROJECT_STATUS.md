@@ -336,6 +336,12 @@ Ekranlar: `listing/[id].tsx` (butonlar `OwnerActions`), `listing/edit/[id].tsx`.
 - **İlan detayı:** "Mesaj Gönder" artık aktif (telefon RPC'sini beklemez); mevcut konuşma varsa doğrudan sohbete, yoksa `StartConversationSheet` ile ilk mesaj → `start_conversation` → sohbet.
 - **Realtime:** `MessagingProvider` (RootLayout) tek kanal (`messages` INSERT, filtresiz; güvenlik RLS'e dayanır); oturum kapanınca/hesap değişince kanal kapanır ve dinleyiciler temizlenir; `SUBSCRIBED` yeniden ve `AppState` active olunca `resync`. Tab rozeti `get_unread_message_count`. `__DEV__` logu yalnızca `conversation_id`. Realtime tek teslim yolu; yedek yenileme kaldırıldı. Risk: `messages` için yalnızca kolon düzeyi select yetkisi var, realtime olay teslimi doğrulanmadı.
 
+### Mesajlaşma: 0011 ve 0012 (veritabanı; 0011 ve 0012 Supabase'de uygulandı, testleri geçti (Samet bildirdi))
+- **0011:** konuşma satırında ve sohbet şeridinde ilan fotoğrafı (`listing_thumb_path`, `list_conversations` / `get_conversation`).
+- **0012 (5C):** konuşma şikayeti (`report_conversation`, `conversation_reports`), hız sınırı (MR001), kopya mesaj koruması (MR002), şikayet sınırı (MR003).
+- **5C istemci tarafı henüz yapılmadı:** sohbet ekranı ⋯ menüsü, `reportConversation`, parametreli `ReportSheet`, `messagingErrors.ts`, `database.ts` tipi. Şikayet kanıtı mesaj metni içerir; `legal.ts` / gizlilik metni henüz güncellenmedi.
+- Dönem projesi (GoF kalıpları, `PATTERNS.md`) ayrı dalda: `stage-donem-projesi`.
+
 ## 8. Feed ve sayfalama
 
 - `fetchListings(FeedFilters & {page})`: `status = active` ve `expires_at > now` (RLS'e ek olarak istemcide de süzülür); `created_at desc, id desc`; `range(page*12, +11)`; her ilan için `listing_images` embed'i `position` sırasıyla `limit(1)` (yalnız kapak). İsteğe bağlı filtreler: kategori, il (`eq city`), fiyat alt/üst (`gte`/`lte`; boş ya da 0 = sınır yok), başlık araması. `hasMore = dönen == PAGE_SIZE (12)`.

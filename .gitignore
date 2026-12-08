@@ -52,3 +52,8 @@ docs/design/
 
 # AI kaynak görselleri (sıkıştırılmamış orijinaller)
 assets/_kaynak/
+
+# Seed fotoğrafları (video verisi; Commons kaynaklı, depoya girmez)
+supabase/seed/images/
+supabase/seed/upload/
+supabase/seed/
